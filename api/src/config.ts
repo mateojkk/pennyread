@@ -1,0 +1,31 @@
+const env = process.env;
+const num = (v: string | undefined, d: number) => (v === undefined || v === '' ? d : Number(v));
+const big = (v: string | undefined, d: string) => BigInt(v === undefined || v === '' ? d : v);
+
+// All money is in shannons (1 credit = 1 CKB = 100,000,000 shannons).
+export const config = {
+  port: num(env.PORT, 8787),
+  dbPath: env.DB_PATH ?? './data/pennyread.db',
+  allowedOrigins: (env.ALLOWED_ORIGINS ?? 'http://localhost:5173')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  sectionPriceShannons: big(env.SECTION_PRICE_SHANNONS, '100000000'),
+  chatRateShannons: big(env.CHAT_RATE_SHANNONS, '200000000'),
+  chatBlockSeconds: num(env.CHAT_BLOCK_SECONDS, 60),
+  maxChatCapShannons: big(env.MAX_CHAT_CAP_SHANNONS, '10000000000'),
+  invoiceTtlSeconds: num(env.INVOICE_TTL_SECONDS, 600),
+  starterCreditShannons: big(env.STARTER_CREDIT_SHANNONS, '50000000000'),
+  publisherIdleSeconds: num(env.PUBLISHER_IDLE_SECONDS, 60),
+  paymentWarnSeconds: num(env.PAYMENT_WARN_SECONDS, 15),
+  paymentFailSeconds: num(env.PAYMENT_FAIL_SECONDS, 30),
+  paymentsProvider: (env.PAYMENTS_PROVIDER ?? 'mock') as 'mock' | 'fiber',
+  mockAutoPayMs: num(env.MOCK_AUTO_PAY_MS, 0),
+  devRoutes: env.DEV_ROUTES === 'true',
+  seedOnStart: env.SEED_ON_START !== 'false',
+  fiberRpcUrl: env.FIBER_RPC_URL ?? 'http://127.0.0.1:8227',
+  fiberRpcToken: env.FIBER_RPC_TOKEN ?? '',
+  fiberCurrency: env.FIBER_CURRENCY ?? 'fibt',
+  treasuryPrivateKey: env.TREASURY_PRIVATE_KEY ?? '',
+};
+export type Config = typeof config;
