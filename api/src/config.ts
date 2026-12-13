@@ -27,5 +27,10 @@ export const config = {
   fiberRpcToken: env.FIBER_RPC_TOKEN ?? '',
   fiberCurrency: env.FIBER_CURRENCY ?? 'fibt',
   treasuryPrivateKey: env.TREASURY_PRIVATE_KEY ?? '',
+  minPayoutShannons: big(env.MIN_PAYOUT_SHANNONS, '100000000'),
+  payoutMaxFeeShannons: big(env.PAYOUT_MAX_FEE_SHANNONS, '100000000'),
+  anchorProvider: (env.ANCHOR_PROVIDER ?? 'none') as 'none' | 'mock' | 'ckb',
+  anchorSweepSeconds: num(env.ANCHOR_SWEEP_SECONDS, 30),
+  explorerTxUrl: env.EXPLORER_TX_URL ?? 'https://pudge.explorer.nervos.org/transaction/',
 };
 export type Config = typeof config;

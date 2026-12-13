@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import type { CreatedInvoice, InvoiceStatus, PaymentsProvider } from './types.js';
+import type { CreatedInvoice, DecodedInvoice, InvoiceStatus, PaymentsProvider } from './types.js';
 
 /**
  * Real provider. UNTESTED against a live node: verify during spikes S1 to S4.
@@ -7,6 +7,7 @@ import type { CreatedInvoice, InvoiceStatus, PaymentsProvider } from './types.js
  *  - Starter credit: a plain CKB transfer from the treasury key, built with CCC.
  * The Fiber docs list different invoice state names in different places (Paid/Settled/Received/Accepted),
  * so status mapping is deliberately conservative: only Paid or Settled count as paid.
+ * decodeInvoice (parse_invoice) and payInvoice (send_payment, get_payment) power publisher payouts. Also untested.
  */
 export class FiberPayments implements PaymentsProvider {
   readonly name = 'fiber';
@@ -55,7 +56,31 @@ export class FiberPayments implements PaymentsProvider {
     if (s === 'paid' || s === 'settled') return 'paid';
     if (s === 'cancelled' || s === 'canceled') return 'cancelled';
     if (s === 'expired') return 'expired';
-    return 'open'; // Open, Received, Accepted: not confirmed yet
+    if (s === 'received' || s === 'accepted') return 'held'; // a payment arrived but is not settled yet
+    return 'open';
+  }
+
+  async decodeInvoice(invoice: string): Promise<DecodedInvoice> {
+    const r = await this.rpc<{ invoice?: { amount?: string; data?: { payment_hash?: string } } }>('parse_invoice', [{ invoice }]);
+    const amount = r.invoice?.amount;
+    const paymentHash = r.invoice?.data?.payment_hash;
+    if (!amount || !paymentHash) throw new Error('Unexpected parse_invoice response shape. Check it against your node (spike S1).');
+    return { amountShannons: BigInt(amount), paymentHash };
+  }
+
+  async payInvoice(invoice: string, opts?: { maxFeeShannons?: bigint }): Promise<{ paymentHash: string; feeShannons: bigint }> {
+    const sent = await this.rpc<{ payment_hash: string }>('send_payment', [
+      { invoice, ...(opts?.maxFeeShannons !== undefined ? { max_fee_amount: '0x' + opts.maxFeeShannons.toString(16) } : {}) },
+    ]);
+    // Payments settle asynchronously: poll the payment session until it succeeds or fails.
+    for (let i = 0; i < 45; i++) {
+      const p = await this.rpc<{ status?: string; fee?: string }>('get_payment', [{ payment_hash: sent.payment_hash }]);
+      const status = (p.status ?? '').toLowerCase();
+      if (status === 'success') return { paymentHash: sent.payment_hash, feeShannons: BigInt(p.fee ?? '0x0') };
+      if (status === 'failed') throw new Error('Fiber payment failed');
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    throw new Error('Fiber payment timed out');
   }
 
   async sendStarterCredit(input: { ckbAddress: string; amountShannons: bigint }): Promise<{ txHash: string }> {

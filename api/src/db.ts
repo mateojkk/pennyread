@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS pieces (
   id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL REFERENCES users(id),
   category_id TEXT NOT NULL REFERENCES categories(id), title TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+  description TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+  content_hash TEXT, anchor_tx TEXT, anchored_at TEXT, anchor_error TEXT
 );
 CREATE TABLE IF NOT EXISTS sections (
   id TEXT PRIMARY KEY, piece_id TEXT NOT NULL REFERENCES pieces(id), idx INTEGER NOT NULL,
@@ -50,6 +51,12 @@ CREATE TABLE IF NOT EXISTS ledger (
   source TEXT NOT NULL, ref_id TEXT NOT NULL, label TEXT NOT NULL, amount_shannons TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ledger_publisher ON ledger (publisher_id, created_at);
+CREATE TABLE IF NOT EXISTS payouts (
+  id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, payment_hash TEXT NOT NULL UNIQUE, invoice_string TEXT NOT NULL,
+  amount_shannons TEXT NOT NULL, fee_shannons TEXT NOT NULL DEFAULT '0', status TEXT NOT NULL,
+  error TEXT, created_at TEXT NOT NULL, paid_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_payouts_publisher ON payouts (publisher_id);
 CREATE TABLE IF NOT EXISTS receipts (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, ref_id TEXT NOT NULL,
   title TEXT NOT NULL, total_shannons TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL
@@ -62,7 +69,16 @@ export function openDb(path: string): DB {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  // Lightweight migration for databases created before these columns existed.
+  for (const [col, ddl] of [['content_hash', 'TEXT'], ['anchor_tx', 'TEXT'], ['anchored_at', 'TEXT'], ['anchor_error', 'TEXT']]) {
+    ensureColumn(db, 'pieces', col, ddl);
+  }
   return db;
+}
+
+function ensureColumn(db: DB, table: string, column: string, ddl: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
 }
 
 export interface UserRow {
