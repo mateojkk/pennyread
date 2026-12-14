@@ -245,7 +245,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     aria-label={`Your balance: ${formatCredits(balanceCredits)}`}
                     title={formatCredits(balanceCredits)}
                   >
-                    <span className="sidebar-text">Your balance</span>
+                    <span className="sidebar-text">Balance</span>
                     <span className="sidebar-credit-value">
                       {sidebarCollapsed ? balanceCredits : formatCredits(balanceCredits)}
                     </span>

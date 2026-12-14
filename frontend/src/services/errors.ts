@@ -10,6 +10,7 @@ const ERROR_MESSAGES: Record<AppErrorCode, string> = {
   INVOICE_EXPIRED: 'That took too long. Try again.',
   ROUTE_NOT_FOUND: 'We can’t reach the author right now. Try again in a moment.',
   PAYMENT_FAILED: 'We couldn’t complete that. Try again.',
+  PAYOUT_FAILED: 'We couldn’t send that. Try again.',
   CREDIT_FAILED: 'We couldn’t add your starter credit. Try again.',
   NOT_FOUND: 'We couldn’t find that.',
   INVALID_INPUT: 'Please check the details and try again.',
@@ -26,14 +27,21 @@ export class AppError extends Error {
   readonly code: AppErrorCode;
   readonly status?: number;
   readonly userMessage: string;
+  readonly extra?: Record<string, unknown>;
 
-  constructor(code: AppErrorCode, status?: number, customMessage?: string) {
+  constructor(
+    code: AppErrorCode,
+    status?: number,
+    customMessage?: string,
+    extra?: Record<string, unknown>,
+  ) {
     const userMessage = customMessage ?? toUserErrorMessage(code);
     super(userMessage);
     this.name = 'AppError';
     this.code = code;
     this.status = status;
     this.userMessage = userMessage;
+    this.extra = extra;
   }
 }
 

@@ -3283,3 +3283,210 @@ button:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Publisher Earnings Card & Withdraw Sheet ---------- */
+.earnings-card-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.earnings-card-amount {
+  font-family: var(--font-serif);
+  font-size: 36px;
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.earnings-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.withdraw-sheet-panel {
+  max-width: 460px;
+}
+
+.withdraw-summary-box {
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.withdraw-summary-label {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.withdraw-summary-amount {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.withdraw-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.withdraw-notice.success {
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+}
+
+.withdraw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.withdraw-history {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.withdraw-history-title {
+  font-size: 13px;
+  color: var(--ink-muted);
+  margin: 0 0 12px;
+  font-weight: 500;
+}
+
+.withdraw-history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.withdraw-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.withdraw-history-row:first-child {
+  padding-top: 0;
+}
+
+.withdraw-history-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.withdraw-history-date {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.withdraw-history-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.withdraw-status {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.withdraw-status.paid {
+  color: var(--live);
+}
+
+.withdraw-status.failed {
+  color: var(--danger);
+}
+
+/* ---------- Verified Original Indicator & Popover ---------- */
+.verified-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.verified-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.verified-trigger:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.verified-trigger:focus,
+.verified-trigger:focus-visible {
+  outline: none;
+}
+
+.verified-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  width: 280px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  animation: modalIn 0.14s ease-out;
+}
+
+.verified-popover-text {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.verified-proof-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.verified-proof-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 540px) {
+  .verified-popover {
+    left: auto;
+    right: 0;
+  }
+}

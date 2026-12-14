@@ -7,8 +7,11 @@ import type {
   CreatePieceInput,
   PaymentRequest,
   PieceDetail,
+  PieceProof,
   PieceSummary,
+  PublisherBalance,
   PublisherDashboard,
+  PublisherPayout,
   ReceiptDetail,
   ReceiptSummary,
   SectionContent,
@@ -28,6 +31,7 @@ function mapBackendCode(status: number, rawCode?: string): AppErrorCode {
   if (rawCode === 'UNAUTHENTICATED' || status === 401) return 'UNAUTHENTICATED';
   if (rawCode === 'RATE_LIMITED' || status === 429) return 'RATE_LIMITED';
   if (rawCode === 'INSUFFICIENT_BALANCE') return 'INSUFFICIENT_BALANCE';
+  if (rawCode === 'PAYOUT_FAILED') return 'PAYOUT_FAILED';
   if (rawCode === 'INVOICE_EXPIRED') return 'INVOICE_EXPIRED';
   if (rawCode === 'ROUTE_NOT_FOUND') return 'ROUTE_NOT_FOUND';
   if (rawCode === 'CREDIT_FAILED') return 'CREDIT_FAILED';
@@ -91,12 +95,13 @@ async function request<T>(
   }
 
   if (!res.ok) {
+    const obj = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
     const rawCode =
-      payload && typeof payload === 'object' && 'error' in payload
-        ? ((payload as { error?: { code?: string } }).error?.code ?? undefined)
+      obj && 'error' in obj
+        ? ((obj.error as { code?: string } | undefined)?.code ?? undefined)
         : undefined;
     const code = mapBackendCode(res.status, rawCode);
-    throw new AppError(code, res.status);
+    throw new AppError(code, res.status, undefined, obj ?? undefined);
   }
 
   return payload as T;
@@ -189,6 +194,32 @@ export const api = {
       requireAuth: true,
       signal,
     });
+  },
+
+  getPublisherBalance(signal?: AbortSignal): Promise<PublisherBalance> {
+    return request<PublisherBalance>('/api/publisher/balance', {
+      requireAuth: true,
+      signal,
+    });
+  },
+
+  listPublisherPayouts(signal?: AbortSignal): Promise<PublisherPayout[]> {
+    return request<PublisherPayout[]>('/api/publisher/payouts', {
+      requireAuth: true,
+      signal,
+    });
+  },
+
+  requestPublisherPayout(invoice: string): Promise<PublisherPayout> {
+    return request<PublisherPayout>('/api/publisher/payout', {
+      method: 'POST',
+      body: { invoice },
+      requireAuth: true,
+    });
+  },
+
+  getPieceProof(pieceId: string, signal?: AbortSignal): Promise<PieceProof> {
+    return request<PieceProof>(`/api/pieces/${encodeURIComponent(pieceId)}/proof`, { signal });
   },
 
   startChat(pieceId: string, capShannons: string): Promise<StartChatResult> {

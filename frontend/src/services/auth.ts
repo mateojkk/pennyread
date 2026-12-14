@@ -1,5 +1,6 @@
 import type { AuthSession } from '../types/models';
 import { AppError } from './errors';
+import { getKeyWayRuntime } from './keywayBridge';
 
 const SESSION_KEY = 'pennyread.session.v1';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,8 +31,7 @@ function readStoredSession(): AuthSession | null {
 }
 
 /**
- * Derive a deterministic testnet account address from an email.
- * Replaced by KeyWay's account address once @ckb-keyway/react is wired in.
+ * Fallback deterministic testnet account address for local dev before a KeyWay account address loads.
  */
 function deriveAccountAddress(email: string): string {
   const alphabet = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
@@ -66,12 +66,44 @@ function wait(ms: number): Promise<void> {
 }
 
 /**
- * Thin authentication module.
- * Swap this single file to connect @ckb-keyway/react login without changing any screen.
+ * Thin authentication module wired to @ckb-keyway/react via KeyWayBridge,
+ * with seamless email-code fallback for unregistered local dev origins.
  */
 export const auth = {
   getSession(): AuthSession | null {
     return readStoredSession();
+  },
+
+  /**
+   * Syncs a live KeyWay authenticated session into the app's auth state.
+   */
+  syncExternalSession(input: { email: string; accountAddress?: string }): void {
+    const normalized = input.email.trim().toLowerCase();
+    if (!normalized) return;
+    const prev = readStoredSession();
+    const nextAddress = input.accountAddress || prev?.accountAddress || deriveAccountAddress(normalized);
+    if (prev && prev.email === normalized && prev.accountAddress === nextAddress) {
+      return;
+    }
+    const session: AuthSession = {
+      email: normalized,
+      displayName: displayNameFromEmail(normalized),
+      accountAddress: nextAddress,
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    notify(session);
+  },
+
+  /**
+   * Opens KeyWay's hosted email-code sign-in flow when available.
+   */
+  openProviderSignIn(): boolean {
+    const rt = getKeyWayRuntime();
+    if (rt && rt.ready) {
+      rt.login();
+      return true;
+    }
+    return false;
   },
 
   async requestLoginCode(emailRaw: string): Promise<{ normalizedEmail: string }> {
@@ -99,10 +131,11 @@ export const auth = {
       throw new AppError('OFFLINE');
     }
     await wait(280);
+    const rt = getKeyWayRuntime();
     const session: AuthSession = {
       email,
       displayName: displayNameFromEmail(email),
-      accountAddress: deriveAccountAddress(email),
+      accountAddress: rt?.address || deriveAccountAddress(email),
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     notify(session);
@@ -110,6 +143,14 @@ export const auth = {
   },
 
   async signOut(): Promise<void> {
+    const rt = getKeyWayRuntime();
+    if (rt?.authenticated) {
+      try {
+        await rt.logout();
+      } catch {
+        // Always clear local session even if provider logout fails offline
+      }
+    }
     localStorage.removeItem(SESSION_KEY);
     notify(null);
   },

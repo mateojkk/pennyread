@@ -1,16 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, MessageSquare, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, BookOpen, MessageSquare, Plus, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 import { isAppError } from '../services/errors';
-import type { PublisherDashboard } from '../types/models';
+import type { PublisherBalance, PublisherDashboard, PublisherPayout } from '../types/models';
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
-import { formatShannonsAsCredits, formatTimeOfDay } from '../utils/credits';
+import { WithdrawSheet } from '../components/overlays/WithdrawSheet';
+import {
+  formatCredits,
+  formatShannonsAsCredits,
+  formatTimeOfDay,
+  shannonsToCredits,
+} from '../utils/credits';
+
+const EMPTY_BALANCE: PublisherBalance = {
+  earnedShannons: '0',
+  paidOutShannons: '0',
+  availableShannons: '0',
+  minPayoutShannons: '100000000',
+};
 
 export function PublisherDashboardPage() {
   const { session, isOnline, openSignIn } = useApp();
   const [dashboard, setDashboard] = useState<PublisherDashboard | null>(null);
+  const [balance, setBalance] = useState<PublisherBalance>(EMPTY_BALANCE);
+  const [payouts, setPayouts] = useState<PublisherPayout[]>([]);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,8 +41,23 @@ export function PublisherDashboardPage() {
         setError(null);
       }
       try {
-        const data = await api.getPublisherDashboard(signal);
+        const [data, bal, history] = await Promise.all([
+          api.getPublisherDashboard(signal),
+          api.getPublisherBalance(signal).catch(() => null),
+          api.listPublisherPayouts(signal).catch(() => null),
+        ]);
         setDashboard(data);
+        if (bal) {
+          setBalance(bal);
+        } else {
+          setBalance((prev) => ({
+            ...prev,
+            earnedShannons: data.totalEarningsShannons,
+          }));
+        }
+        if (history) {
+          setPayouts(history);
+        }
         setError(null);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -50,6 +81,8 @@ export function PublisherDashboardPage() {
   useEffect(() => {
     if (!session) {
       setDashboard(null);
+      setBalance(EMPTY_BALANCE);
+      setPayouts([]);
       setLoading(false);
       return;
     }
@@ -170,6 +203,53 @@ export function PublisherDashboardPage() {
               </div>
             </div>
 
+            {(() => {
+              const availableCredits = shannonsToCredits(balance.availableShannons);
+              const paidOutCredits = shannonsToCredits(balance.paidOutShannons);
+              return (
+                <div className="card earnings-card" style={{ marginBottom: 20 }}>
+                  <div className="earnings-card-main">
+                    <div>
+                      <div className="stat-label" style={{ marginBottom: 6 }}>
+                        Earnings available to withdraw
+                      </div>
+                      <div className="earnings-card-amount tabular">
+                        {formatCredits(availableCredits)}
+                      </div>
+                      <p className="quiet" style={{ margin: '6px 0 0', fontSize: 13 }}>
+                        {availableCredits === 0
+                          ? 'Your earnings will appear here.'
+                          : paidOutCredits > 0
+                            ? `${formatCredits(paidOutCredits)} moved to your balance so far.`
+                            : 'Ready to move to your balance.'}
+                      </p>
+                    </div>
+
+                    <div className="earnings-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={availableCredits === 0}
+                        onClick={() => setWithdrawOpen(true)}
+                      >
+                        Withdraw
+                        <ArrowUpRight size={15} aria-hidden="true" />
+                      </button>
+                      {availableCredits === 0 && payouts.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setWithdrawOpen(true)}
+                        >
+                          Past withdrawals
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {dashboard.activeChats.length > 0 && (
               <div className="card active-chats-card" style={{ marginBottom: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
@@ -263,6 +343,15 @@ export function PublisherDashboardPage() {
           </>
         )}
       </div>
+
+      <WithdrawSheet
+        open={withdrawOpen}
+        onClose={() => setWithdrawOpen(false)}
+        balance={balance}
+        payouts={payouts}
+        onBalanceUpdated={setBalance}
+        onPayoutCompleted={() => loadDashboard(true)}
+      />
     </section>
   );
 }
