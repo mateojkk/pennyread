@@ -169,9 +169,14 @@ button:disabled {
   opacity: 0.55;
 }
 
-:focus,
-:focus-visible {
-  outline: none;
+*:focus,
+*:focus-visible,
+input:focus,
+textarea:focus,
+select:focus,
+button:focus {
+  outline: none !important;
+  box-shadow: none;
 }
 
 .tabular {
@@ -1021,10 +1026,13 @@ button:disabled {
 }
 
 .input:focus,
+.input:focus-visible,
 .textarea:focus,
-.select:focus {
+.textarea:focus-visible,
+.select:focus,
+.select:focus-visible {
   outline: none;
-  border-color: var(--ink);
+  border-color: var(--border-strong);
   box-shadow: none;
 }
 
@@ -1063,9 +1071,10 @@ button:disabled {
 }
 
 .cselect-trigger.open,
+.cselect-trigger:focus,
 .cselect-trigger:focus-visible {
   outline: none;
-  border-color: var(--ink);
+  border-color: var(--border-strong);
   box-shadow: none;
 }
 

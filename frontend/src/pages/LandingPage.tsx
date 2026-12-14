@@ -286,46 +286,6 @@ export function LandingPage() {
               </Link>
             </div>
           </div>
-
-          <div className="glp-footer-grid">
-            <div className="glp-footer-brand-col">
-              <Link to="/" className="glp-footer-brand">
-                Pennyread
-              </Link>
-              <p className="glp-footer-desc">
-                Read essays and study guides one section at a time, and talk directly with writers
-                and tutors without subscriptions.
-              </p>
-            </div>
-
-            <div className="glp-footer-col">
-              <div className="glp-footer-col-title">Reading</div>
-              <Link to="/explore">Explore pieces</Link>
-              <Link to={primaryReadHref}>Read Section 1 free</Link>
-              <Link to="/receipts">Your receipts</Link>
-            </div>
-
-            <div className="glp-footer-col">
-              <div className="glp-footer-col-title">Publishing</div>
-              <Link to="/publish">Publish a piece</Link>
-              <Link to="/dashboard">Publisher dashboard</Link>
-            </div>
-
-            <div className="glp-footer-col">
-              <div className="glp-footer-col-title">Overview</div>
-              <a href="#use-cases">Use cases</a>
-              <a href="#featured">Featured reading</a>
-              <Link to="/login">{session ? 'Open app' : 'Log in'}</Link>
-            </div>
-          </div>
-
-          <div className="glp-footer-bottom">
-            <span>Pennyread</span>
-            <span className="glp-footer-status">
-              <span className="live-dot live-dot-pulse" aria-hidden="true" />
-              <span>Open for reading</span>
-            </span>
-          </div>
         </div>
       </footer>
     </div>
