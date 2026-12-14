@@ -1,16 +1,47 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronDown, ChevronRight, Copy, LogOut, Moon, Sun } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { auth } from '../services/auth';
 import { isAppError } from '../services/errors';
+import { UserAvatar } from '../components/UserAvatar';
 import { formatCredits } from '../utils/credits';
+import { bumpAvatarVariant } from '../utils/identity';
 
 export function SettingsPage() {
-  const { session, balanceCredits, theme, setTheme, signOut, cashOut, showToast } = useApp();
+  const { session, balanceCredits, theme, setTheme, openCredit, signOut, cashOut, showToast } =
+    useApp();
 
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [cashingOut, setCashingOut] = useState(false);
+
+  function startEditingName() {
+    if (!session) return;
+    setNameDraft(session.displayName);
+    setNameError(null);
+    setEditingName(true);
+  }
+
+  function handleSaveDisplayName(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      auth.updateDisplayName(nameDraft);
+      setEditingName(false);
+      setNameError(null);
+      showToast('Display name updated.', 'success');
+    } catch (err) {
+      setNameError(isAppError(err) ? err.userMessage : 'Enter a valid display name.');
+    }
+  }
+
+  function handleRegenerateAvatar() {
+    if (!session) return;
+    bumpAvatarVariant(session.email);
+  }
 
   async function handleCopyAddress() {
     if (!session) return;
@@ -40,207 +71,235 @@ export function SettingsPage() {
   return (
     <section className="page-section">
       <div className="reading-wrap">
-        <p className="eyebrow">Settings</p>
-        <h1 className="h1-page">Preferences &amp; account</h1>
-        <p className="muted" style={{ margin: '8px 0 28px', fontSize: 15 }}>
-          Choose how Pennyread looks and manage your account details.
-        </p>
+        <div className="settings-panel">
+          {session && (
+            <div className="settings-row settings-row-id">
+              <UserAvatar seed={session.email} size={52} label={session.displayName} />
+              <div style={{ minWidth: 0 }}>
+                <div className="profile-top-name" style={{ fontSize: 17 }}>
+                  {session.displayName}
+                </div>
+                <div className="profile-top-sub">{session.email}</div>
+              </div>
+            </div>
+          )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Appearance / Theme */}
-          <div className="card">
-            <h2 className="h2-section" style={{ fontSize: 22, marginBottom: 6 }}>
-              Appearance
-            </h2>
-            <p className="muted" style={{ margin: '0 0 18px', fontSize: 14 }}>
-              Switch between light and dark mode for reading and publishing.
-            </p>
+          {session && (
+            <>
+              <div className="settings-row">
+                <div>
+                  <h3>Display name</h3>
+                  <p>Shown around Pennyread on your profile and published pieces.</p>
+                </div>
 
-            <div className="theme-picker-grid" role="radiogroup" aria-label="Theme">
+                {editingName ? (
+                  <form className="inline-name-form" onSubmit={handleSaveDisplayName}>
+                    <input
+                      type="text"
+                      className="input inline-name-input"
+                      value={nameDraft}
+                      maxLength={40}
+                      autoFocus
+                      aria-label="Display name"
+                      onChange={(e) => {
+                        setNameDraft(e.target.value);
+                        if (nameError) setNameError(null);
+                      }}
+                    />
+                    <button type="submit" className="btn btn-primary btn-sm">
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setEditingName(false);
+                        setNameError(null);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    {nameError && (
+                      <span className="field-error" style={{ width: '100%' }}>
+                        {nameError}
+                      </span>
+                    )}
+                  </form>
+                ) : (
+                  <span className="settings-saved-name">
+                    <span>{session.displayName}</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={startEditingName}
+                    >
+                      Change
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              <div className="settings-row">
+                <div>
+                  <h3>Avatar</h3>
+                  <p>Generated from your account. Regenerate for a new pattern.</p>
+                </div>
+                <span className="settings-avatar-pick">
+                  <UserAvatar seed={session.email} size={42} label={session.displayName} />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleRegenerateAvatar}
+                  >
+                    Regenerate
+                  </button>
+                </span>
+              </div>
+            </>
+          )}
+
+          <div className="settings-row">
+            <div>
+              <h3>Appearance</h3>
+              <p>Light or dark.</p>
+            </div>
+            <div className="settings-chip-row" role="radiogroup" aria-label="Theme">
               <button
                 type="button"
                 role="radio"
                 aria-checked={theme === 'light'}
-                className={`theme-choice${theme === 'light' ? ' selected' : ''}`}
+                className={`settings-chip${theme === 'light' ? ' active' : ''}`}
                 onClick={() => setTheme('light')}
               >
-                <div className="theme-swatch theme-swatch-light" aria-hidden="true">
-                  <div className="theme-swatch-bar" />
-                  <div className="theme-swatch-line" />
-                  <div className="theme-swatch-line short" />
-                </div>
-                <div className="theme-choice-foot">
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                    <Sun size={15} aria-hidden="true" />
-                    Light
-                  </span>
-                  {theme === 'light' && <Check size={15} aria-hidden="true" />}
-                </div>
+                Light
               </button>
-
               <button
                 type="button"
                 role="radio"
                 aria-checked={theme === 'dark'}
-                className={`theme-choice${theme === 'dark' ? ' selected' : ''}`}
+                className={`settings-chip${theme === 'dark' ? ' active' : ''}`}
                 onClick={() => setTheme('dark')}
               >
-                <div className="theme-swatch theme-swatch-dark" aria-hidden="true">
-                  <div className="theme-swatch-bar" />
-                  <div className="theme-swatch-line" />
-                  <div className="theme-swatch-line short" />
-                </div>
-                <div className="theme-choice-foot">
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                    <Moon size={15} aria-hidden="true" />
-                    Dark
-                  </span>
-                  {theme === 'dark' && <Check size={15} aria-hidden="true" />}
-                </div>
+                Dark
               </button>
             </div>
           </div>
 
-          {/* Account & Details */}
-          <div className="card">
-            <h2 className="h2-section" style={{ fontSize: 22, marginBottom: 6 }}>
-              Account
-            </h2>
-
-            {!session ? (
-              <div style={{ paddingTop: 6 }}>
-                <p className="muted" style={{ margin: '0 0 16px', fontSize: 14 }}>
-                  Sign in to manage your balance, receipts, and account details.
-                </p>
-                <Link to="/login" state={{ from: '/settings' }} className="btn btn-primary">
-                  Log in
-                </Link>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 14 }}>
-                <div className="settings-summary-row">
-                  <div>
-                    <div className="quiet" style={{ fontSize: 12 }}>
-                      Signed in as
-                    </div>
-                    <div style={{ fontSize: 15, marginTop: 2 }}>{session.email}</div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="quiet" style={{ fontSize: 12 }}>
-                      Your balance
-                    </div>
-                    <div className="tabular" style={{ fontSize: 16, marginTop: 2 }}>
-                      {formatCredits(balanceCredits)}
-                    </div>
-                  </div>
+          {session ? (
+            <>
+              <div className="settings-row">
+                <div>
+                  <h3>Balance</h3>
+                  <p className="tabular">
+                    {formatCredits(balanceCredits)} available for unlocks and live chats.
+                  </p>
                 </div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={openCredit}>
+                  Balance details
+                </button>
+              </div>
 
+              <div
+                className="settings-row"
+                style={{ flexDirection: 'column', alignItems: 'stretch', gap: 0 }}
+              >
                 <div
                   style={{
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius-md)',
-                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 16,
                   }}
                 >
+                  <div>
+                    <h3>Account details</h3>
+                    <p>View your account address or return your remaining balance.</p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setDetailsOpen((prev) => !prev)}
+                    className="btn btn-secondary btn-sm"
                     aria-expanded={detailsOpen}
-                    style={{
-                      width: '100%',
-                      minHeight: 44,
-                      padding: '0 16px',
-                      background: 'var(--surface)',
-                      border: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      fontSize: 14,
-                    }}
+                    onClick={() => setDetailsOpen((prev) => !prev)}
                   >
-                    <span>Details</span>
+                    <span>{detailsOpen ? 'Hide' : 'Details'}</span>
                     {detailsOpen ? (
-                      <ChevronDown size={16} aria-hidden="true" />
+                      <ChevronDown size={14} aria-hidden="true" />
                     ) : (
-                      <ChevronRight size={16} aria-hidden="true" />
+                      <ChevronRight size={14} aria-hidden="true" />
                     )}
                   </button>
+                </div>
 
-                  {detailsOpen && (
+                {detailsOpen && (
+                  <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div className="settings-addr-box" style={{ marginTop: 0 }}>
+                      <code className="mono" style={{ fontSize: 12, flex: 1 }}>
+                        {session.accountAddress}
+                      </code>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={handleCopyAddress}
+                        aria-label="Copy account address"
+                      >
+                        {copied ? (
+                          <Check size={14} aria-hidden="true" />
+                        ) : (
+                          <Copy size={14} aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+
                     <div
                       style={{
-                        padding: '14px 16px 16px',
-                        borderTop: '1px solid var(--border)',
-                        background: 'var(--bg)',
                         display: 'flex',
-                        flexDirection: 'column',
-                        gap: 14,
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        flexWrap: 'wrap',
                       }}
                     >
-                      <div>
-                        <div className="quiet" style={{ fontSize: 12, marginBottom: 6 }}>
-                          Account address
-                        </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            padding: '10px 12px',
-                            borderRadius: 'var(--radius-sm)',
-                            background: 'var(--surface)',
-                            border: '1px solid var(--border)',
-                          }}
-                        >
-                          <code className="mono" style={{ fontSize: 12, flex: 1 }}>
-                            {session.accountAddress}
-                          </code>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={handleCopyAddress}
-                            aria-label="Copy account address"
-                          >
-                            {copied ? (
-                              <Check size={15} aria-hidden="true" />
-                            ) : (
-                              <Copy size={15} aria-hidden="true" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          disabled={cashingOut || balanceCredits === 0}
-                          onClick={handleCashOut}
-                        >
-                          {cashingOut ? 'Returning credit...' : 'Cash out'}
-                        </button>
-                        <p className="field-hint" style={{ margin: '6px 0 0' }}>
-                          Returns your remaining balance to your account address.
-                        </p>
-                      </div>
+                      <span className="quiet" style={{ fontSize: 12 }}>
+                        Returns your remaining balance to your account address.
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={cashingOut || balanceCredits === 0}
+                        onClick={handleCashOut}
+                      >
+                        {cashingOut ? 'Returning credit...' : 'Cash out'}
+                      </button>
                     </div>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => void signOut()}
-                    style={{ color: 'var(--danger)', marginLeft: -12 }}
-                  >
-                    <LogOut size={15} aria-hidden="true" />
-                    Sign out
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+
+              <div className="settings-row">
+                <div>
+                  <h3>Session</h3>
+                  <p>Sign out of Pennyread on this device.</p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void signOut()}
+                >
+                  Sign out
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="settings-row">
+              <div>
+                <h3>Account</h3>
+                <p>Sign in to manage your balance, receipts, and publishing.</p>
+              </div>
+              <Link to="/login" state={{ from: '/settings' }} className="btn btn-primary btn-sm">
+                Log in
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </section>

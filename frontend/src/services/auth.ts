@@ -1,12 +1,17 @@
+import { KEYWAY_APP_ID } from '../config/keyway';
 import type { AuthSession } from '../types/models';
+import { getSavedDisplayName, saveDisplayName, validateDisplayName } from '../utils/identity';
 import { AppError } from './errors';
 import { getKeyWayRuntime } from './keywayBridge';
 
 const SESSION_KEY = 'pennyread.session.v1';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const KEYWAY_API_BASE = 'https://api.ckbkeyway.dev/api/v1/keyway';
 
 type AuthListener = (session: AuthSession | null) => void;
 const listeners = new Set<AuthListener>();
+
+let pendingChallenge: { email: string; challengeId: string } | null = null;
 
 function notify(session: AuthSession | null) {
   listeners.forEach((fn) => fn(session));
@@ -18,9 +23,10 @@ function readStoredSession(): AuthSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
     if (typeof parsed.email === 'string' && typeof parsed.accountAddress === 'string') {
+      const savedName = getSavedDisplayName(parsed.email);
       return {
         email: parsed.email,
-        displayName: parsed.displayName || parsed.email.split('@')[0],
+        displayName: savedName || parsed.displayName || parsed.email.split('@')[0],
         accountAddress: parsed.accountAddress,
       };
     }
@@ -61,13 +67,63 @@ function displayNameFromEmail(email: string): string {
     .join(' ');
 }
 
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+async function postKeyWayAuth<T>(path: string, body: Record<string, unknown>): Promise<T> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new AppError('OFFLINE');
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${KEYWAY_API_BASE}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-KeyWay-App-Id': KEYWAY_APP_ID,
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new AppError('OFFLINE');
+    }
+    throw new AppError(
+      'NETWORK_ERROR',
+      undefined,
+      'We couldn’t reach the sign-in service. Check your connection and try again.',
+    );
+  }
+
+  let payload: { error?: string } & Record<string, unknown> = {};
+  try {
+    payload = (await res.json()) as { error?: string } & Record<string, unknown>;
+  } catch {
+    payload = {};
+  }
+
+  if (!res.ok) {
+    if (res.status === 429) {
+      throw new AppError('RATE_LIMITED', 429, 'Too many code requests. Wait a moment and try again.');
+    }
+    if (res.status === 403) {
+      throw new AppError(
+        'UNAUTHENTICATED',
+        403,
+        'Sign-in is not enabled for this site address yet. Check the allowed origin settings.',
+      );
+    }
+    const rawMsg = typeof payload.error === 'string' ? payload.error.trim() : '';
+    const safeMsg =
+      rawMsg && !/\b(ckb|fiber|wallet|channel|keyway|token|blockchain|crypto)\b/i.test(rawMsg)
+        ? rawMsg
+        : 'We couldn’t verify that code. Try again.';
+    throw new AppError('INVALID_INPUT', res.status, safeMsg);
+  }
+
+  return payload as T;
 }
 
 /**
- * Thin authentication module wired to @ckb-keyway/react via KeyWayBridge,
- * with seamless email-code fallback for unregistered local dev origins.
+ * Thin authentication module wired to KeyWay's email-code sign-in API.
  */
 export const auth = {
   getSession(): AuthSession | null {
@@ -78,16 +134,18 @@ export const auth = {
    * Syncs a live KeyWay authenticated session into the app's auth state.
    */
   syncExternalSession(input: { email: string; accountAddress?: string }): void {
-    const normalized = input.email.trim().toLowerCase();
-    if (!normalized) return;
     const prev = readStoredSession();
-    const nextAddress = input.accountAddress || prev?.accountAddress || deriveAccountAddress(normalized);
-    if (prev && prev.email === normalized && prev.accountAddress === nextAddress) {
+    const candidate = input.email.trim().toLowerCase();
+    const email = EMAIL_PATTERN.test(candidate) ? candidate : prev?.email;
+    if (!email) return;
+
+    const nextAddress = input.accountAddress || prev?.accountAddress || deriveAccountAddress(email);
+    if (prev && prev.email === email && prev.accountAddress === nextAddress) {
       return;
     }
     const session: AuthSession = {
-      email: normalized,
-      displayName: displayNameFromEmail(normalized),
+      email,
+      displayName: getSavedDisplayName(email) || displayNameFromEmail(email),
       accountAddress: nextAddress,
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -95,7 +153,7 @@ export const auth = {
   },
 
   /**
-   * Opens KeyWay's hosted email-code sign-in flow when available.
+   * Opens KeyWay's built-in sign-in modal when needed.
    */
   openProviderSignIn(): boolean {
     const rt = getKeyWayRuntime();
@@ -106,18 +164,26 @@ export const auth = {
     return false;
   },
 
+  /**
+   * Sends a real 6-digit one-time sign-in code to the user's email via KeyWay.
+   */
   async requestLoginCode(emailRaw: string): Promise<{ normalizedEmail: string }> {
     const email = emailRaw.trim().toLowerCase();
     if (!EMAIL_PATTERN.test(email) || email.length > 200) {
       throw new AppError('INVALID_INPUT', 400, 'Enter a valid email address.');
     }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      throw new AppError('OFFLINE');
+
+    const res = await postKeyWayAuth<{ challengeId: string }>('/auth/send-code', { email });
+    if (!res.challengeId) {
+      throw new AppError('INTERNAL', 500, 'We couldn’t send the code right now. Try again.');
     }
-    await wait(240);
+    pendingChallenge = { email, challengeId: res.challengeId };
     return { normalizedEmail: email };
   },
 
+  /**
+   * Verifies the 6-digit email code via KeyWay and signs the user in.
+   */
   async verifyLoginCode(emailRaw: string, codeRaw: string): Promise<AuthSession> {
     const email = emailRaw.trim().toLowerCase();
     const code = codeRaw.replace(/\s+/g, '');
@@ -127,14 +193,24 @@ export const auth = {
     if (!/^\d{6}$/.test(code)) {
       throw new AppError('INVALID_INPUT', 400, 'Enter the 6-digit code from your email.');
     }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      throw new AppError('OFFLINE');
+    if (!pendingChallenge || pendingChallenge.email !== email) {
+      throw new AppError('INVALID_INPUT', 400, 'Your code expired. Request a new code to continue.');
     }
-    await wait(280);
+
+    await postKeyWayAuth<{
+      sessionToken: string;
+      user: { id: string };
+      expiresAt: string;
+    }>('/auth/verify-code', {
+      challengeId: pendingChallenge.challengeId,
+      code,
+    });
+
+    pendingChallenge = null;
     const rt = getKeyWayRuntime();
     const session: AuthSession = {
       email,
-      displayName: displayNameFromEmail(email),
+      displayName: getSavedDisplayName(email) || displayNameFromEmail(email),
       accountAddress: rt?.address || deriveAccountAddress(email),
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -142,7 +218,28 @@ export const auth = {
     return session;
   },
 
+  updateDisplayName(rawName: string): AuthSession {
+    const current = readStoredSession();
+    if (!current) {
+      throw new AppError('UNAUTHENTICATED', 401);
+    }
+    const problem = validateDisplayName(rawName);
+    if (problem) {
+      throw new AppError('INVALID_INPUT', 400, problem);
+    }
+    const clean = rawName.trim();
+    saveDisplayName(current.email, clean);
+    const next: AuthSession = {
+      ...current,
+      displayName: clean,
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    notify(next);
+    return next;
+  },
+
   async signOut(): Promise<void> {
+    pendingChallenge = null;
     const rt = getKeyWayRuntime();
     if (rt?.authenticated) {
       try {

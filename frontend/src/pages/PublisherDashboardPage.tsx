@@ -139,40 +139,24 @@ export function PublisherDashboardPage() {
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            gap: 16,
-            marginBottom: 28,
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            gap: 8,
+            marginBottom: 20,
           }}
         >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <p className="eyebrow" style={{ margin: 0 }}>
-                Publisher dashboard
-              </p>
-              <span className="quiet" style={{ fontSize: 12 }}>·</span>
-              <span className="meta-status-live">
-                <span className="live-dot live-dot-pulse" aria-hidden="true" />
-                Live
-              </span>
-            </div>
-            <h1 className="h1-page">Your earnings &amp; readers</h1>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void loadDashboard(false)}
-            >
-              <RefreshCw size={15} aria-hidden="true" />
-              Refresh
-            </button>
-            <Link to="/publish" className="btn btn-primary">
-              <Plus size={16} aria-hidden="true" />
-              New piece
-            </Link>
-          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void loadDashboard(false)}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh
+          </button>
+          <Link to="/publish" className="btn btn-primary btn-sm">
+            <Plus size={14} aria-hidden="true" />
+            New piece
+          </Link>
         </div>
 
         {!isOnline && !dashboard ? (
@@ -186,21 +170,17 @@ export function PublisherDashboardPage() {
           />
         ) : (
           <>
-            <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-label">Total earnings</div>
-                <div className="stat-value highlight tabular">
-                  {formatShannonsAsCredits(dashboard.totalEarningsShannons)}
-                </div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-label">Readers</div>
-                <div className="stat-value tabular">{dashboard.readers}</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-label">Chat sessions</div>
-                <div className="stat-value tabular">{dashboard.chatSessions}</div>
-              </div>
+            <div className="board-metrics-bar tabular">
+              <span>
+                <b>{formatShannonsAsCredits(dashboard.totalEarningsShannons)}</b> total earned
+              </span>
+              <span>
+                <b>{dashboard.readers}</b> {dashboard.readers === 1 ? 'reader' : 'readers'}
+              </span>
+              <span>
+                <b>{dashboard.chatSessions}</b>{' '}
+                {dashboard.chatSessions === 1 ? 'chat session' : 'chat sessions'}
+              </span>
             </div>
 
             {(() => {

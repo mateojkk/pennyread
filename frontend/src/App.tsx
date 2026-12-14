@@ -15,6 +15,7 @@ import { PublishPage } from './pages/PublishPage';
 import { PublisherDashboardPage } from './pages/PublisherDashboardPage';
 import { AuthorChatPage } from './pages/AuthorChatPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { AuthorProfilePage } from './pages/AuthorProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 
 function AppShellWithKeyWay() {
@@ -41,6 +42,7 @@ function AppShellWithKeyWay() {
           <Route path="/dashboard" element={<PublisherDashboardPage />} />
           <Route path="/author/chat/:id" element={<AuthorChatPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/author/:name" element={<AuthorProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

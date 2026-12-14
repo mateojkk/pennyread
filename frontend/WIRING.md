@@ -33,7 +33,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open `http://localhost:5174`.
 
 ## Calls Made by Each Page
 
@@ -65,4 +65,4 @@ Open `http://localhost:5173`.
 ## KeyWay Dialog Notes
 
 - **`KeyWayProvider` configuration (`src/App.tsx`)**: Configured with `appId={KEYWAY_APP_ID}`, `appName="Pennyread"`, `theme={theme}`, and `fiberNode="hosted"`. `approveFiberPayment` is intentionally omitted so section unlocks and live chat payments settle with zero confirmation popups.
-- **SDK-owned dialogs**: When the user interacts with `@ckb-keyway/react`'s hosted flows (`login()`, channel open/close/settings approvals, or on-chain transaction signing), KeyWay renders its own built-in modal dialogs. Verify that our deployed origin (and `http://localhost:5173` if testing KeyWay login locally) is registered in the KeyWay dashboard.
+- **SDK-owned dialogs**: When the user interacts with `@ckb-keyway/react`'s hosted flows (`login()`, channel open/close/settings approvals, or on-chain transaction signing), KeyWay renders its own built-in modal dialogs. Verify that our deployed origin (and `http://localhost:5174` if testing KeyWay login locally) is registered in the KeyWay dashboard.

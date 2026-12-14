@@ -15,12 +15,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatCredits, LOW_BALANCE_CREDITS } from '../utils/credits';
-import { SetupProgressDock } from './overlays/SetupProgressDock';
 import { SignInOverlay } from './overlays/SignInOverlay';
 import { CreditOverlay } from './overlays/CreditOverlay';
 import { AccountOverlay } from './overlays/AccountOverlay';
 import { ChatStartOverlay } from './overlays/ChatStartOverlay';
 import { BrandLogo } from './BrandLogo';
+import { UserAvatar } from './UserAvatar';
 
 const SIDEBAR_COLLAPSED_KEY = 'pennyread.sidebarCollapsed.v1';
 
@@ -82,7 +82,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         ? 'credit-pill low tabular'
         : 'credit-pill tabular';
 
-  const initials = session?.displayName?.trim().charAt(0) || session?.email?.charAt(0) || 'R';
   const isStandalone = location.pathname === '/' || location.pathname === '/login';
 
   return (
@@ -131,9 +130,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     onClick={openAccount}
                     aria-label="Open account menu"
                   >
-                    <span className="account-avatar" aria-hidden="true">
-                      {initials}
-                    </span>
+                    <UserAvatar seed={session.email} size={28} label={session.displayName} />
                   </button>
                 </>
               )}
@@ -257,9 +254,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     aria-label="Open account menu"
                     title={session.email}
                   >
-                    <span className="account-avatar" aria-hidden="true">
-                      {initials}
-                    </span>
+                    <UserAvatar seed={session.email} size={28} label={session.displayName} />
                     <span className="sidebar-account-meta sidebar-text">
                       <span className="sidebar-account-name">{session.displayName}</span>
                       <span className="sidebar-account-email">{session.email}</span>
@@ -290,7 +285,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      <SetupProgressDock />
       <SignInOverlay />
       <CreditOverlay />
       <AccountOverlay />

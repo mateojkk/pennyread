@@ -180,10 +180,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         clearSlowTimer();
         setSetupSlow(false);
         setSetupStage('error');
-        setSetupError(isAppError(err) ? err.userMessage : 'We couldn’t finish setting up your balance. Try again.');
+        const msg = isAppError(err) ? err.userMessage : 'We couldn’t finish setting up your balance. Try again.';
+        setSetupError(msg);
+        showToast(msg, 'error');
       }
     },
-    [],
+    [showToast],
   );
 
   const openSignIn = useCallback((onComplete?: (s: AuthSession) => void | Promise<void>) => {

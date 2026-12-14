@@ -388,7 +388,6 @@ export function PublishPage() {
   return (
     <section className="page-section">
       <div className="wrap">
-        <p className="eyebrow">Publish</p>
         <h1 className="h1-page">Share your writing in sections</h1>
         <p className="muted" style={{ margin: '8px 0 0', fontSize: 15 }}>
           The opening section is always free. Set a whole-credit price for each later section.

@@ -85,9 +85,7 @@ export function ReceiptsPage() {
   return (
     <section className="page-section">
       <div className="reading-wrap">
-        <p className="eyebrow">History</p>
-        <h1 className="h1-page">Receipts</h1>
-        <p className="muted" style={{ margin: '8px 0 28px', fontSize: 15 }}>
+        <p className="muted" style={{ margin: '0 0 22px', fontSize: 14 }}>
           Everything you unlocked or chatted about, grouped by day.
         </p>
 

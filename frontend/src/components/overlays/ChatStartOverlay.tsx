@@ -166,9 +166,8 @@ export function ChatStartOverlay() {
         <div
           style={{
             padding: '14px 16px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--accent-soft)',
-            border: '1px solid var(--accent-border)',
+            borderRadius: 12,
+            background: 'var(--surface-muted)',
             marginBottom: 18,
             display: 'flex',
             flexDirection: 'column',

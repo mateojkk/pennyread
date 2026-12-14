@@ -23,6 +23,8 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,6 +36,7 @@ export function LoginPage() {
   async function onSubmitEmail(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setResendNotice(null);
     if (!isOnline) {
       setError('You’re offline. Check your connection and try again.');
       return;
@@ -47,6 +50,25 @@ export function LoginPage() {
       setError(isAppError(err) ? err.userMessage : 'Enter a valid email address.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function onResendCode() {
+    setError(null);
+    setResendNotice(null);
+    if (!isOnline) {
+      setError('You’re offline. Check your connection and try again.');
+      return;
+    }
+    setResending(true);
+    try {
+      await auth.requestLoginCode(email);
+      setCode('');
+      setResendNotice('Sent a new 6-digit code. Check your inbox and spam folder.');
+    } catch (err) {
+      setError(isAppError(err) ? err.userMessage : 'We couldn’t resend the code right now.');
+    } finally {
+      setResending(false);
     }
   }
 
@@ -196,7 +218,7 @@ export function LoginPage() {
                   placeholder="000000"
                 />
                 <span className="field-hint">
-                  Your starter credit gets ready in the background while you read.
+                  {resendNotice ?? 'Your starter credit gets ready in the background while you read.'}
                 </span>
                 {error && <div className="field-error">{error}</div>}
               </div>
@@ -211,11 +233,20 @@ export function LoginPage() {
                 </button>
                 <button
                   type="button"
+                  className="btn btn-secondary btn-full"
+                  disabled={resending || busy}
+                  onClick={() => void onResendCode()}
+                >
+                  {resending ? 'Sending a new code...' : 'Resend code'}
+                </button>
+                <button
+                  type="button"
                   className="btn btn-ghost btn-full"
                   onClick={() => {
                     setStep('email');
                     setCode('');
                     setError(null);
+                    setResendNotice(null);
                   }}
                 >
                   Use a different email

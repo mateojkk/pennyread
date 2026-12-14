@@ -15,6 +15,8 @@ import type { AuthSession, PieceDetail, PieceProof, PieceSection } from '../type
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
 import { formatLongDate, formatShannonsAsCredits } from '../utils/credits';
+import { authorPath } from '../utils/identity';
+import { UserAvatar } from '../components/UserAvatar';
 
 function renderParagraphs(body: string) {
   return body
@@ -284,22 +286,38 @@ export function PiecePage() {
           {piece.description && <p className="piece-description">{piece.description}</p>}
 
           <div className="piece-author-bar">
-            <div className="piece-author-info">
-              <span className="piece-author-name">
-                <span>{piece.publisher}</span>
-                <span className="quiet" style={{ fontSize: 13 }}>·</span>
-                {piece.publisherOnline ? (
-                  <span className="meta-status-live">
-                    <span className="live-dot live-dot-pulse" aria-hidden="true" />
-                    Available now
-                  </span>
-                ) : (
-                  <span className="quiet" style={{ fontSize: 13 }}>Away</span>
-                )}
-              </span>
-              <span className="piece-author-rate tabular">
-                {formatShannonsAsCredits(piece.chatRateShannons)} per minute · first minute free
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <Link to={authorPath(piece.publisher)} aria-label={`View ${piece.publisher}'s profile`}>
+                <UserAvatar
+                  seed={
+                    session &&
+                    session.displayName.trim().toLowerCase() === piece.publisher.trim().toLowerCase()
+                      ? session.email
+                      : piece.publisher
+                  }
+                  size={38}
+                  label={piece.publisher}
+                />
+              </Link>
+              <div className="piece-author-info">
+                <span className="piece-author-name">
+                  <Link to={authorPath(piece.publisher)} className="author-link">
+                    {piece.publisher}
+                  </Link>
+                  <span className="quiet" style={{ fontSize: 13 }}>·</span>
+                  {piece.publisherOnline ? (
+                    <span className="meta-status-live">
+                      <span className="live-dot live-dot-pulse" aria-hidden="true" />
+                      Available now
+                    </span>
+                  ) : (
+                    <span className="quiet" style={{ fontSize: 13 }}>Away</span>
+                  )}
+                </span>
+                <span className="piece-author-rate tabular">
+                  {formatShannonsAsCredits(piece.chatRateShannons)} per minute · first minute free
+                </span>
+              </div>
             </div>
 
             <button type="button" className="btn btn-secondary" onClick={handleChatTap}>
