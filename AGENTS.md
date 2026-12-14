@@ -10,6 +10,12 @@ This repo has two parts. Stay inside your own folder.
 - `docs/ui-additions.md`: extra screens (Withdraw, and the Verified original badge).
 - `README.md`: the endpoint list and how the API works.
 
+## KeyWay app ID
+
+The app is registered with KeyWay. The app ID is `keyway_zRzMxrj_j3Jacde8L_X1oZ1R`. It is public by design, so it is safe to commit. Put it in the UI's env file (for Vite, `VITE_KEYWAY_APP_ID`) and pass it to the KeyWay provider. Use the hosted Fiber node mode, which is the default.
+
+KeyWay only allows sign-in from the origins registered in its dashboard. If sign-in fails with an origin error, the address of your dev server needs to be added there.
+
 ## Sign-in and identity
 
 - There are no passwords. Users sign in with KeyWay (an email code).
