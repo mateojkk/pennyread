@@ -116,16 +116,16 @@ export function ReceiptDetailPage() {
           />
         ) : (
           <div className="receipt-sheet">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <span className="badge badge-accent">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <span className="meta-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {receipt.kind === 'chat' ? (
                   <>
-                    <MessageSquare size={13} aria-hidden="true" />
+                    <MessageSquare size={14} aria-hidden="true" />
                     Chat receipt
                   </>
                 ) : (
                   <>
-                    <BookOpen size={13} aria-hidden="true" />
+                    <BookOpen size={14} aria-hidden="true" />
                     Unlock receipt
                   </>
                 )}

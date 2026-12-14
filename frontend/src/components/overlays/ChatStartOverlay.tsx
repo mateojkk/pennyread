@@ -141,14 +141,15 @@ export function ChatStartOverlay() {
               {chatStartPiece.chatLabel}
             </h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-              <span style={{ fontSize: 14, fontWeight: 500 }}>{chatStartPiece.publisher}</span>
+              <span style={{ fontSize: 14 }}>{chatStartPiece.publisher}</span>
+              <span className="quiet" style={{ fontSize: 13 }}>·</span>
               {chatStartPiece.publisherOnline ? (
-                <span className="badge badge-live">
+                <span className="meta-status-live">
                   <span className="live-dot live-dot-pulse" aria-hidden="true" />
                   Available now
                 </span>
               ) : (
-                <span className="badge">Away right now</span>
+                <span className="quiet" style={{ fontSize: 13 }}>Away right now</span>
               )}
             </div>
           </div>

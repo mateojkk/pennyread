@@ -111,7 +111,7 @@ export function ExplorePage() {
                 className="card card-interactive piece-card"
               >
                 <div className="piece-card-top">
-                  <span className="badge badge-accent">{piece.category}</span>
+                  <span className="meta-label">{piece.category}</span>
                   <span className="quiet" style={{ fontSize: 13 }}>
                     {piece.sectionCount} {piece.sectionCount === 1 ? 'section' : 'sections'}
                   </span>

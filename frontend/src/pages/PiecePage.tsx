@@ -203,7 +203,8 @@ export function PiecePage() {
 
         <header className="piece-header">
           <div className="piece-meta-row">
-            <span className="badge badge-accent">{piece.category}</span>
+            <span className="meta-label">{piece.category}</span>
+            <span className="quiet" style={{ fontSize: 13 }}>·</span>
             <span className="quiet" style={{ fontSize: 13 }}>
               {piece.sections.length} {piece.sections.length === 1 ? 'section' : 'sections'}
             </span>
@@ -215,16 +216,15 @@ export function PiecePage() {
           <div className="piece-author-bar">
             <div className="piece-author-info">
               <span className="piece-author-name">
-                {piece.publisher}
+                <span>{piece.publisher}</span>
+                <span className="quiet" style={{ fontSize: 13 }}>·</span>
                 {piece.publisherOnline ? (
-                  <span className="badge badge-live" style={{ fontSize: 11 }}>
+                  <span className="meta-status-live">
                     <span className="live-dot live-dot-pulse" aria-hidden="true" />
                     Available now
                   </span>
                 ) : (
-                  <span className="badge" style={{ fontSize: 11 }}>
-                    Away
-                  </span>
+                  <span className="quiet" style={{ fontSize: 13 }}>Away</span>
                 )}
               </span>
               <span className="piece-author-rate tabular">

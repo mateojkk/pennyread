@@ -18,6 +18,7 @@ import { isAppError } from '../services/errors';
 import type { Category } from '../types/models';
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
+import { CustomSelect } from '../components/CustomSelect';
 import {
   creditsToShannons,
   DEFAULT_SECTION_PRICE_CREDITS,
@@ -412,7 +413,7 @@ export function PublishPage() {
         )}
 
         {step === 1 && (
-          <div className="card" style={{ maxWidth: 680, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div className="field">
               <label htmlFor="pub-title" className="field-label">
                 Title
@@ -432,18 +433,16 @@ export function PublishPage() {
               <label htmlFor="pub-category" className="field-label">
                 Category
               </label>
-              <select
+              <CustomSelect
                 id="pub-category"
-                className="select"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setCategory}
+                options={categories.map((cat) => ({
+                  value: cat.id,
+                  label: cat.name,
+                  hint: cat.chatLabel,
+                }))}
+              />
             </div>
 
             <div className="field">
@@ -500,8 +499,8 @@ export function PublishPage() {
                 <div key={sec.uid} className="publish-section-card">
                   <div className="publish-section-head">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className="badge badge-accent">Section {idx + 1}</span>
-                      {idx === 0 && <span className="badge">Always free</span>}
+                      <span className="meta-label">Section {idx + 1}</span>
+                      {idx === 0 && <span className="quiet" style={{ fontSize: 13 }}>· Always free</span>}
                     </div>
                     <div className="publish-section-controls">
                       <button
@@ -609,7 +608,7 @@ export function PublishPage() {
                 Reader preview
               </div>
               <div style={{ marginBottom: 14 }}>
-                <span className="badge badge-accent">{selectedCategoryName}</span>
+                <span className="meta-label">{selectedCategoryName}</span>
                 <h2 className="h2-section" style={{ fontSize: 22, marginTop: 8 }}>
                   {title || 'Untitled piece'}
                 </h2>
@@ -671,9 +670,9 @@ export function PublishPage() {
         )}
 
         {step === 3 && (
-          <div className="card" style={{ maxWidth: 680, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div>
-              <span className="badge badge-accent">{selectedCategoryName}</span>
+              <span className="meta-label">{selectedCategoryName}</span>
               <h2 className="h2-section" style={{ marginTop: 10 }}>
                 {title}
               </h2>

@@ -117,7 +117,8 @@ export function PublisherDashboardPage() {
               <p className="eyebrow" style={{ margin: 0 }}>
                 Publisher dashboard
               </p>
-              <span className="badge badge-live">
+              <span className="quiet" style={{ fontSize: 12 }}>·</span>
+              <span className="meta-status-live">
                 <span className="live-dot live-dot-pulse" aria-hidden="true" />
                 Live
               </span>
@@ -170,14 +171,7 @@ export function PublisherDashboardPage() {
             </div>
 
             {dashboard.activeChats.length > 0 && (
-              <div
-                className="card"
-                style={{
-                  marginBottom: 20,
-                  borderColor: 'var(--accent-border)',
-                  background: 'linear-gradient(180deg, #ffffff 0%, #f5fbf8 100%)',
-                }}
-              >
+              <div className="card active-chats-card" style={{ marginBottom: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
                   <span className="live-dot live-dot-pulse" aria-hidden="true" />
                   <h2 className="h2-section" style={{ fontSize: 20 }}>

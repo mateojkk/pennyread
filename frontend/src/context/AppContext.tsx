@@ -6,6 +6,7 @@ import { fiber } from '../services/fiber';
 import { shannonsToCredits } from '../utils/credits';
 
 export type OverlayKind = 'none' | 'signin' | 'credit' | 'account' | 'chat-start';
+export type ThemeMode = 'light' | 'dark';
 
 export interface ToastMessage {
   id: number;
@@ -24,6 +25,9 @@ interface AppContextValue {
   activeOverlay: OverlayKind;
   chatStartPiece: PieceDetail | null;
   toast: ToastMessage | null;
+  theme: ThemeMode;
+  setTheme: (mode: ThemeMode) => void;
+  toggleTheme: () => void;
   openSignIn: (onComplete?: (session: AuthSession) => void | Promise<void>) => void;
   openCredit: () => void;
   openAccount: () => void;
@@ -42,6 +46,15 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 const SETUP_SLOW_MS = 90_000;
+const THEME_KEY = 'pennyread.theme.v1';
+
+function readInitialTheme(): ThemeMode {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(() => auth.getSession());
@@ -57,6 +70,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeOverlay, setActiveOverlay] = useState<OverlayKind>('none');
   const [chatStartPiece, setChatStartPiece] = useState<PieceDetail | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const pendingActionRef = useRef<((s: AuthSession) => void | Promise<void>) | null>(null);
   const slowTimerRef = useRef<number | null>(null);
@@ -271,6 +298,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeOverlay,
       chatStartPiece,
       toast,
+      theme,
+      setTheme,
+      toggleTheme,
       openSignIn,
       openCredit,
       openAccount,
@@ -296,6 +326,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeOverlay,
       chatStartPiece,
       toast,
+      theme,
+      setTheme,
+      toggleTheme,
       openSignIn,
       openCredit,
       openAccount,

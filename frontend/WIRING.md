@@ -32,6 +32,7 @@ Open `http://localhost:5173`.
 | Page | Route | `api` calls | `auth` / `fiber` calls |
 | --- | --- | --- | --- |
 | **Landing** | `/` | `api.listPieces()` (`GET /api/pieces`) | None (unauthenticated) |
+| **Login** | `/login` | `api.claimStarterCredit(address)` (triggered via `fiber.setupAccount`) | `auth.requestLoginCode(email)`, `auth.verifyLoginCode(email, code)`, `fiber.setupAccount(session, onStage)` |
 | **Explore** | `/explore` | `api.listCategories()` (`GET /api/categories`), `api.listPieces(category)` (`GET /api/pieces?category=...`) | None (unauthenticated) |
 | **Piece page (reader)** | `/piece/:id` | `api.getPiece(id)` (`GET /api/pieces/:id`), `api.createSectionPaymentRequest(sectionId)` (`POST /api/sections/:id/invoice`), `api.confirmPayment(invoiceId)` (`POST /api/invoices/:id/confirm`), `api.getSection(sectionId)` (`GET /api/sections/:id` on already-unlocked) | `auth.getSession()`, `fiber.isReady()`, `fiber.pay()` (via `unlockSection`) |
 | **Live chat (reader)** | `/chat/:id` | `api.getChat(id)` (`GET /api/chats/:id`), `api.connectChatSocket(id, email)` (`WS /ws/chats/:chatId?email=...`), `api.stopChat(id)` (`POST /api/chats/:id/stop`) | `fiber.pay()` automatically on `invoice_due` socket events and pending requests |
@@ -40,6 +41,8 @@ Open `http://localhost:5173`.
 | **Publish** | `/publish` | `api.listCategories()` (`GET /api/categories`), `api.createPiece(input)` (`POST /api/pieces`) | `auth.getSession()`, `fiber.isReady()` (via `requireReadyAccount`) |
 | **Publisher dashboard** | `/dashboard` | `api.getPublisherDashboard()` (`GET /api/publisher/dashboard`, polled every 4s), `api.pingPublisherPresence()` (`POST /api/publisher/presence`, every 10s) | `auth.getSession()` |
 | **Author chat** | `/author/chat/:id` | `api.getChat(id)` (`GET /api/chats/:id`, synced every 5s for live earnings), `api.connectChatSocket(id, email)` (`WS /ws/chats/:chatId?email=...`, sends `heartbeat` every 10s), `api.pingPublisherPresence()` (every 10s), `api.stopChat(id)` (`POST /api/chats/:id/stop`), `api.getPublisherDashboard()` (fallback lookup for reader label) | `auth.getSession()` |
+| **Profile** | `/profile` | `api.listReceipts()` (`GET /api/me/receipts`) | `auth.getSession()`, `auth.signOut()`, `fiber.getBalanceShannons()` |
+| **Settings** | `/settings` | None | `auth.getSession()`, `auth.signOut()`, `fiber.getBalanceShannons()`, `fiber.cashOut(email)` |
 
 ## Calls Made by Each Overlay
 
