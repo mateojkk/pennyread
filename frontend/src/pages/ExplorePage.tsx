@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
 import { api } from '../services/api';
 import { isAppError } from '../services/errors';
 import type { Category, PieceSummary } from '../types/models';
@@ -56,25 +55,6 @@ export function ExplorePage() {
   return (
     <section className="page-section">
       <div className="wrap">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 14,
-            marginBottom: 22,
-          }}
-        >
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-            Every piece opens with a free first section. Pay only if you read on.
-          </p>
-          <Link to="/publish" className="btn btn-primary btn-sm">
-            <Plus size={14} aria-hidden="true" />
-            Publish a piece
-          </Link>
-        </div>
-
         <div className="board-toolbar">
           <div className="filter-row" role="tablist" aria-label="Filter by category">
             <button

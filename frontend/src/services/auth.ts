@@ -132,24 +132,39 @@ export const auth = {
 
   /**
    * Syncs a live KeyWay authenticated session into the app's auth state.
+   * Returns the synced AuthSession (or null if unavailable).
    */
-  syncExternalSession(input: { email: string; accountAddress?: string }): void {
+  syncExternalSession(input: { email: string; accountAddress?: string }): AuthSession | null {
     const prev = readStoredSession();
-    const candidate = input.email.trim().toLowerCase();
-    const email = EMAIL_PATTERN.test(candidate) ? candidate : prev?.email;
-    if (!email) return;
+    const raw = input.email.trim().toLowerCase();
+    let email = EMAIL_PATTERN.test(raw) ? raw : prev?.email ?? '';
+
+    if (!email && raw) {
+      const safeLocal = raw.replace(/[^a-z0-9._-]/g, '').slice(0, 48) || 'reader';
+      email = `${safeLocal}@users.pennyread.app`;
+    }
+    if (!email) return null;
 
     const nextAddress = input.accountAddress || prev?.accountAddress || deriveAccountAddress(email);
-    if (prev && prev.email === email && prev.accountAddress === nextAddress) {
-      return;
+    const nextDisplayName = getSavedDisplayName(email) || displayNameFromEmail(email);
+
+    if (
+      prev &&
+      prev.email === email &&
+      prev.accountAddress === nextAddress &&
+      prev.displayName === nextDisplayName
+    ) {
+      return prev;
     }
+
     const session: AuthSession = {
       email,
-      displayName: getSavedDisplayName(email) || displayNameFromEmail(email),
+      displayName: nextDisplayName,
       accountAddress: nextAddress,
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     notify(session);
+    return session;
   },
 
   /**

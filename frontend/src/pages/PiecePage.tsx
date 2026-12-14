@@ -15,16 +15,9 @@ import type { AuthSession, PieceDetail, PieceProof, PieceSection } from '../type
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
 import { formatLongDate, formatShannonsAsCredits } from '../utils/credits';
+import { renderArticleBody } from '../utils/articleFormat';
 import { authorPath } from '../utils/identity';
 import { UserAvatar } from '../components/UserAvatar';
-
-function renderParagraphs(body: string) {
-  return body
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((paragraph, idx) => <p key={idx}>{paragraph}</p>);
-}
 
 export function PiecePage() {
   const { id } = useParams<{ id: string }>();
@@ -365,7 +358,7 @@ export function PiecePage() {
                     <h2 id={`sec-heading-${section.id}`} className="section-heading">
                       {section.title}
                     </h2>
-                    <div className="prose">{renderParagraphs(section.body)}</div>
+                    <div className="prose">{renderArticleBody(section.body)}</div>
                   </section>
                 );
               }

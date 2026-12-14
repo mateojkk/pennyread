@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, Check, Mail, Moon, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { auth } from '../services/auth';
-import { isAppError } from '../services/errors';
 
 const LOGIN_HILL_URL =
   'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261204_011352_4b303e86-b02b-4b54-b032-b156a30b93df.png&w=1600&q=88';
@@ -13,18 +12,12 @@ interface LoginLocationState {
 }
 
 export function LoginPage() {
-  const { session, isOnline, theme, toggleTheme, handleSignedIn } = useApp();
+  const { session, isOnline, theme, toggleTheme } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as LoginLocationState | null) ?? null;
   const destination = state?.from || '/explore';
 
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resendNotice, setResendNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,61 +26,15 @@ export function LoginPage() {
     }
   }, [destination, navigate, session]);
 
-  async function onSubmitEmail(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setResendNotice(null);
-    if (!isOnline) {
-      setError('You’re offline. Check your connection and try again.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const { normalizedEmail } = await auth.requestLoginCode(email);
-      setEmail(normalizedEmail);
-      setStep('code');
-    } catch (err) {
-      setError(isAppError(err) ? err.userMessage : 'Enter a valid email address.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onResendCode() {
-    setError(null);
-    setResendNotice(null);
-    if (!isOnline) {
-      setError('You’re offline. Check your connection and try again.');
-      return;
-    }
-    setResending(true);
-    try {
-      await auth.requestLoginCode(email);
-      setCode('');
-      setResendNotice('Sent a new 6-digit code. Check your inbox and spam folder.');
-    } catch (err) {
-      setError(isAppError(err) ? err.userMessage : 'We couldn’t resend the code right now.');
-    } finally {
-      setResending(false);
-    }
-  }
-
-  async function onSubmitCode(e: React.FormEvent) {
-    e.preventDefault();
+  function handleContinueWithEmail() {
     setError(null);
     if (!isOnline) {
       setError('You’re offline. Check your connection and try again.');
       return;
     }
-    setBusy(true);
-    try {
-      const signedIn = await auth.verifyLoginCode(email, code);
-      handleSignedIn(signedIn);
-      navigate(destination, { replace: true });
-    } catch (err) {
-      setError(isAppError(err) ? err.userMessage : 'Enter the 6-digit code from your email.');
-    } finally {
-      setBusy(false);
+    const opened = auth.openProviderSignIn();
+    if (!opened) {
+      setError('Sign-in is still getting ready. Try again in a moment.');
     }
   }
 
@@ -131,7 +78,7 @@ export function LoginPage() {
         </div>
       </div>
 
-      {/* Right Auth Form Panel */}
+      {/* Right Auth Panel */}
       <div className="glp-login-form-pane">
         <div className="glp-login-topbar">
           <Link to="/" className="btn btn-ghost btn-sm" style={{ marginLeft: -12 }}>
@@ -162,98 +109,39 @@ export function LoginPage() {
           </div>
 
           <p className="eyebrow" style={{ marginBottom: 8 }}>
-            {step === 'email' ? 'Sign in' : 'Verify email'}
+            Sign in
           </p>
           <h2 className="h1-page" style={{ fontSize: 'clamp(30px, 3.6vw, 40px)' }}>
-            {step === 'email' ? 'Welcome to Pennyread' : 'Enter your 6-digit code'}
+            Welcome to Pennyread
           </h2>
           <p className="muted" style={{ margin: '10px 0 28px', fontSize: 15, lineHeight: 1.55 }}>
-            {step === 'email'
-              ? 'Enter your email address to get a one-time code and start reading right away.'
-              : `We sent a 6-digit code to ${email}.`}
+            Sign in with a one-time code sent to your email. No passwords, and your starter credit
+            is added automatically.
           </p>
 
-          {step === 'email' ? (
-            <form onSubmit={onSubmitEmail} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div className="field">
-                <label htmlFor="login-email" className="field-label">
-                  Email address
-                </label>
-                <input
-                  id="login-email"
-                  type="email"
-                  className="input"
-                  autoComplete="email"
-                  autoFocus
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-                {error && <div className="field-error">{error}</div>}
-              </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-full"
+              onClick={handleContinueWithEmail}
+            >
+              <Mail size={16} aria-hidden="true" />
+              Continue with email
+            </button>
 
-              <button type="submit" className="btn btn-primary btn-lg btn-full" disabled={busy}>
-                {busy ? 'Sending code...' : 'Continue with email'}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={onSubmitCode} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div className="field">
-                <label htmlFor="login-code" className="field-label">
-                  One-time code
-                </label>
-                <input
-                  id="login-code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  autoFocus
-                  maxLength={6}
-                  required
-                  className="input tabular"
-                  style={{ letterSpacing: '0.26em', fontSize: 22, textAlign: 'center' }}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
-                  placeholder="000000"
-                />
-                <span className="field-hint">
-                  {resendNotice ?? 'Your starter credit gets ready in the background while you read.'}
-                </span>
-                {error && <div className="field-error">{error}</div>}
+            {error && (
+              <div className="field-error" role="alert">
+                {error}
               </div>
+            )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-lg btn-full"
-                  disabled={busy || code.length < 6}
-                >
-                  {busy ? 'Signing in...' : 'Sign in'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-full"
-                  disabled={resending || busy}
-                  onClick={() => void onResendCode()}
-                >
-                  {resending ? 'Sending a new code...' : 'Resend code'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-full"
-                  onClick={() => {
-                    setStep('email');
-                    setCode('');
-                    setError(null);
-                    setResendNotice(null);
-                  }}
-                >
-                  Use a different email
-                </button>
-              </div>
-            </form>
-          )}
+            <p className="quiet" style={{ margin: '4px 0 0', fontSize: 13, lineHeight: 1.5 }}>
+              Every opening section is free to read even before you sign in.{' '}
+              <Link to="/explore" style={{ color: 'var(--ink)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                Browse pieces
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>

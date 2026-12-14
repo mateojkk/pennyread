@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, BookOpen, MessageSquare, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, BookOpen, MessageSquare, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 import { isAppError } from '../services/errors';
+import { formatCreditsAsUsd, useCreditUsdRate } from '../services/pricing';
 import type { PublisherBalance, PublisherDashboard, PublisherPayout } from '../types/models';
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
@@ -23,6 +24,7 @@ const EMPTY_BALANCE: PublisherBalance = {
 
 export function PublisherDashboardPage() {
   const { session, isOnline, openSignIn } = useApp();
+  const usdPerCredit = useCreditUsdRate();
   const [dashboard, setDashboard] = useState<PublisherDashboard | null>(null);
   const [balance, setBalance] = useState<PublisherBalance>(EMPTY_BALANCE);
   const [payouts, setPayouts] = useState<PublisherPayout[]>([]);
@@ -119,8 +121,8 @@ export function PublisherDashboardPage() {
       <section className="page-section">
         <div className="wrap">
           <EmptyState
-            title="Sign in to open your publisher dashboard"
-            message="Track your live earnings, reader unlocks, and active chats in one place."
+            title="Sign in to view your earnings"
+            message="Track your earnings, withdraw credits, and join live reader chats in one place."
             action={
               <button type="button" className="btn btn-primary" onClick={() => openSignIn()}>
                 Sign in
@@ -153,10 +155,6 @@ export function PublisherDashboardPage() {
             <RefreshCw size={14} aria-hidden="true" />
             Refresh
           </button>
-          <Link to="/publish" className="btn btn-primary btn-sm">
-            <Plus size={14} aria-hidden="true" />
-            New piece
-          </Link>
         </div>
 
         {!isOnline && !dashboard ? (
@@ -170,22 +168,30 @@ export function PublisherDashboardPage() {
           />
         ) : (
           <>
-            <div className="board-metrics-bar tabular">
-              <span>
-                <b>{formatShannonsAsCredits(dashboard.totalEarningsShannons)}</b> total earned
-              </span>
-              <span>
-                <b>{dashboard.readers}</b> {dashboard.readers === 1 ? 'reader' : 'readers'}
-              </span>
-              <span>
-                <b>{dashboard.chatSessions}</b>{' '}
-                {dashboard.chatSessions === 1 ? 'chat session' : 'chat sessions'}
-              </span>
-            </div>
+            {(() => {
+              const totalEarnedCredits = shannonsToCredits(dashboard.totalEarningsShannons);
+              const totalEarnedUsd = formatCreditsAsUsd(totalEarnedCredits, usdPerCredit);
+              return (
+                <div className="board-metrics-bar tabular">
+                  <span>
+                    <b>{formatCredits(totalEarnedCredits)}</b> total earned
+                    {totalEarnedUsd && totalEarnedCredits > 0 ? ` (${totalEarnedUsd})` : ''}
+                  </span>
+                  <span>
+                    <b>{dashboard.readers}</b> {dashboard.readers === 1 ? 'reader' : 'readers'}
+                  </span>
+                  <span>
+                    <b>{dashboard.chatSessions}</b>{' '}
+                    {dashboard.chatSessions === 1 ? 'chat session' : 'chat sessions'}
+                  </span>
+                </div>
+              );
+            })()}
 
             {(() => {
               const availableCredits = shannonsToCredits(balance.availableShannons);
               const paidOutCredits = shannonsToCredits(balance.paidOutShannons);
+              const availableUsd = formatCreditsAsUsd(availableCredits, usdPerCredit);
               return (
                 <div className="card earnings-card" style={{ marginBottom: 20 }}>
                   <div className="earnings-card-main">
@@ -193,8 +199,15 @@ export function PublisherDashboardPage() {
                       <div className="stat-label" style={{ marginBottom: 6 }}>
                         Earnings available to withdraw
                       </div>
-                      <div className="earnings-card-amount tabular">
-                        {formatCredits(availableCredits)}
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                        <div className="earnings-card-amount tabular">
+                          {formatCredits(availableCredits)}
+                        </div>
+                        {availableUsd && (
+                          <span className="quiet tabular" style={{ fontSize: 14 }}>
+                            {availableUsd} USD
+                          </span>
+                        )}
                       </div>
                       <p className="quiet" style={{ margin: '6px 0 0', fontSize: 13 }}>
                         {availableCredits === 0

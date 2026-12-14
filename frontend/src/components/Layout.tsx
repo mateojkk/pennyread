@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Compass,
-  LayoutDashboard,
   LogIn,
   Menu,
   PanelLeftClose,
   PenLine,
   Receipt,
   Settings,
+  TrendingUp,
   User,
   WifiOff,
   X,
@@ -197,12 +197,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="sidebar-text">Publish</span>
               </NavLink>
               <NavLink
-                to="/dashboard"
-                title="Dashboard"
+                to="/earnings"
+                title="Earnings"
                 className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
               >
-                <LayoutDashboard size={17} aria-hidden="true" />
-                <span className="sidebar-text">Dashboard</span>
+                <TrendingUp size={17} aria-hidden="true" />
+                <span className="sidebar-text">Earnings</span>
               </NavLink>
               {session && (
                 <NavLink

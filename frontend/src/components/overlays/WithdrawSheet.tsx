@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
 import { isAppError } from '../../services/errors';
 import { fiber } from '../../services/fiber';
+import { formatCreditsAsUsd, useCreditUsdRate } from '../../services/pricing';
 import type { AuthSession, PublisherBalance, PublisherPayout } from '../../types/models';
 import {
   creditsToShannons,
@@ -38,6 +39,7 @@ export function WithdrawSheet({
   onPayoutCompleted,
 }: WithdrawSheetProps) {
   const { session, isOnline, requireReadyAccount } = useApp();
+  const usdPerCredit = useCreditUsdRate();
 
   const availableCredits = shannonsToCredits(balance.availableShannons);
   const minCredits = Math.max(1, shannonsToCredits(balance.minPayoutShannons));
@@ -148,6 +150,12 @@ export function WithdrawSheet({
 
   if (!open || !session) return null;
 
+  const availableUsd = formatCreditsAsUsd(availableCredits, usdPerCredit);
+  const enteredCredits = /^\d+$/.test(amountInput.trim())
+    ? Number.parseInt(amountInput.trim(), 10)
+    : 0;
+  const enteredUsd = enteredCredits > 0 ? formatCreditsAsUsd(enteredCredits, usdPerCredit) : null;
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting || inFlightRef.current) return;
@@ -220,8 +228,15 @@ export function WithdrawSheet({
 
         <div className="withdraw-summary-box">
           <div className="withdraw-summary-label">Available earnings</div>
-          <div className="withdraw-summary-amount tabular">
-            {formatCredits(availableCredits)}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+            <div className="withdraw-summary-amount tabular">
+              {formatCredits(availableCredits)}
+            </div>
+            {availableUsd && (
+              <span className="quiet tabular" style={{ fontSize: 13 }}>
+                {availableUsd} USD
+              </span>
+            )}
           </div>
           {availableCredits === 0 && (
             <p className="quiet" style={{ margin: '8px 0 0', fontSize: 13 }}>
@@ -257,7 +272,8 @@ export function WithdrawSheet({
                 if (error) setError(null);
               }}
             />
-            <span className="field-hint">
+            <span className="field-hint tabular">
+              {enteredUsd ? `${enteredUsd} USD · ` : ''}
               Minimum withdrawal is {formatCredits(minCredits)}.
             </span>
           </div>
@@ -300,6 +316,17 @@ export function WithdrawSheet({
                     <div className="withdraw-history-right">
                       <span className="tabular" style={{ fontSize: 14, color: 'var(--ink)' }}>
                         {formatShannonsAsCredits(item.amountShannons)}
+                        {(() => {
+                          const rowUsd = formatCreditsAsUsd(
+                            shannonsToCredits(item.amountShannons),
+                            usdPerCredit,
+                          );
+                          return rowUsd ? (
+                            <span className="quiet" style={{ fontSize: 12, marginLeft: 6 }}>
+                              ({rowUsd})
+                            </span>
+                          ) : null;
+                        })()}
                       </span>
                       <span className={`withdraw-status ${item.status}`}>
                         {formatPayoutStatus(item.status)}

@@ -1,16 +1,20 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useCkbWallet, useFiber, useKeyWay } from '@ckb-keyway/react';
+import { useApp } from '../context/AppContext';
 import { setKeyWayRuntime } from './keywayBridge';
 import { auth } from './auth';
 import { fiber } from './fiber';
 
 /**
- * Mounted once inside KeyWayProvider to feed live SDK state into the thin auth and fiber modules.
+ * Mounted once inside KeyWayProvider to feed live SDK state into the thin auth and fiber modules
+ * and trigger Pennyread's post-sign-in setup as soon as KeyWay authenticates.
  */
 export function KeyWayBridge() {
+  const { handleSignedIn } = useApp();
   const kw = useKeyWay();
   const wallet = useCkbWallet();
   const kwFiber = useFiber();
+  const prevAuthRef = useRef(false);
 
   useEffect(() => {
     setKeyWayRuntime({
@@ -36,15 +40,23 @@ export function KeyWayBridge() {
       closeChannel: kwFiber.closeChannel,
     });
 
-    // If KeyWay is authenticated, keep auth.ts and fiber.ts in sync automatically
     if (kw.authenticated && kw.user?.id) {
-      auth.syncExternalSession({
+      const synced = auth.syncExternalSession({
         email: kw.user.id,
         accountAddress: wallet.address,
       });
-      fiber.syncExternalBalance(kw.user.id, kwFiber.channels, wallet.balance);
+      if (synced) {
+        fiber.syncExternalBalance(synced.email, kwFiber.channels, wallet.balance);
+        if (!prevAuthRef.current) {
+          handleSignedIn(synced);
+        }
+      }
+      prevAuthRef.current = true;
+    } else if (!kw.authenticated) {
+      prevAuthRef.current = false;
     }
   }, [
+    handleSignedIn,
     kw.ready,
     kw.authenticated,
     kw.user?.id,

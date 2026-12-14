@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, MessageSquare, Pencil, Plus } from 'lucide-react';
+import { ArrowRight, BookOpen, MessageSquare, Pencil } from 'lucide-react';
 import { api } from '../services/api';
 import { auth } from '../services/auth';
 import { isAppError } from '../services/errors';
@@ -252,11 +252,6 @@ export function ProfilePage() {
               </p>
             </div>
           </div>
-
-          <Link to="/publish" className="btn btn-primary btn-sm">
-            <Plus size={14} aria-hidden="true" />
-            New piece
-          </Link>
         </div>
 
         <div className="filter-row" role="tablist" aria-label="Profile sections" style={{ marginBottom: 18 }}>

@@ -170,12 +170,6 @@ export function AuthorProfilePage() {
               </p>
             </div>
           </div>
-
-          {isMe && (
-            <Link to="/publish" className="btn btn-primary btn-sm">
-              New piece
-            </Link>
-          )}
         </div>
 
         {!isOnline && pieces.length === 0 ? (

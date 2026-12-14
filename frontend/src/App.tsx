@@ -3,6 +3,8 @@ import { KeyWayProvider } from '@ckb-keyway/react';
 import { KEYWAY_APP_ID } from './config/keyway';
 import { AppProvider, useApp } from './context/AppContext';
 import { KeyWayBridge } from './services/KeyWayBridge';
+import { keywayApprovalHandlers } from './services/keywayApprovals';
+import { KeyWayApprovalOverlay } from './components/overlays/KeyWayApprovalOverlay';
 import { Layout } from './components/Layout';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -27,8 +29,10 @@ function AppShellWithKeyWay() {
       appName="Pennyread"
       theme={theme}
       fiberNode="hosted"
+      {...keywayApprovalHandlers}
     >
       <KeyWayBridge />
+      <KeyWayApprovalOverlay />
       <Layout>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -39,7 +43,8 @@ function AppShellWithKeyWay() {
           <Route path="/receipts" element={<ReceiptsPage />} />
           <Route path="/receipts/:id" element={<ReceiptDetailPage />} />
           <Route path="/publish" element={<PublishPage />} />
-          <Route path="/dashboard" element={<PublisherDashboardPage />} />
+          <Route path="/earnings" element={<PublisherDashboardPage />} />
+          <Route path="/dashboard" element={<Navigate to="/earnings" replace />} />
           <Route path="/author/chat/:id" element={<AuthorChatPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/author/:name" element={<AuthorProfilePage />} />
