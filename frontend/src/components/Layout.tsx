@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Compass,
@@ -6,7 +6,6 @@ import {
   LogIn,
   Menu,
   PanelLeftClose,
-  PanelLeftOpen,
   PenLine,
   Receipt,
   Settings,
@@ -21,6 +20,7 @@ import { SignInOverlay } from './overlays/SignInOverlay';
 import { CreditOverlay } from './overlays/CreditOverlay';
 import { AccountOverlay } from './overlays/AccountOverlay';
 import { ChatStartOverlay } from './overlays/ChatStartOverlay';
+import { BrandLogo } from './BrandLogo';
 
 const SIDEBAR_COLLAPSED_KEY = 'pennyread.sidebarCollapsed.v1';
 
@@ -44,22 +44,35 @@ export function Layout({ children }: { children: React.ReactNode }) {
   } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed);
+  const suppressHoverExpandRef = useRef(false);
   const location = useLocation();
 
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  function toggleSidebarCollapse() {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
+  function setCollapsedPersisted(next: boolean) {
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function handleMinimizeSidebar() {
+    suppressHoverExpandRef.current = true;
+    setCollapsedPersisted(true);
+  }
+
+  function handleSidebarMouseEnter() {
+    if (sidebarCollapsed && !suppressHoverExpandRef.current) {
+      setCollapsedPersisted(false);
+    }
+  }
+
+  function handleSidebarMouseLeave() {
+    suppressHoverExpandRef.current = false;
   }
 
   const creditClass =
@@ -95,9 +108,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Menu size={20} aria-hidden="true" />
                 )}
               </button>
-              <Link to="/" className="brand-link" aria-label="Pennyread home">
+              <span className="brand-link" aria-label="Pennyread">
+                <BrandLogo size={24} />
                 <span>Pennyread</span>
-              </Link>
+              </span>
             </div>
 
             <div className="header-actions">
@@ -137,26 +151,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <aside
             className={`site-sidebar${sidebarOpen ? ' open' : ''}${sidebarCollapsed ? ' collapsed' : ''}`}
             aria-label="Sidebar navigation"
+            onMouseEnter={handleSidebarMouseEnter}
+            onMouseLeave={handleSidebarMouseLeave}
           >
             <div className="sidebar-head">
-              <Link to="/" className="brand-link sidebar-brand-link" aria-label="Pennyread home" title="Pennyread">
+              <span className="brand-link sidebar-brand-link" aria-label="Pennyread">
+                <BrandLogo size={24} />
                 <span className="sidebar-text">Pennyread</span>
-              </Link>
+              </span>
 
-              <button
-                type="button"
-                className="sidebar-collapse-btn"
-                onClick={toggleSidebarCollapse}
-                aria-expanded={!sidebarCollapsed}
-                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen size={17} aria-hidden="true" />
-                ) : (
+              {!sidebarCollapsed && (
+                <button
+                  type="button"
+                  className="sidebar-collapse-btn"
+                  onClick={handleMinimizeSidebar}
+                  aria-label="Minimize sidebar"
+                  title="Minimize sidebar"
+                >
                   <PanelLeftClose size={17} aria-hidden="true" />
-                )}
-              </button>
+                </button>
+              )}
 
               <button
                 type="button"

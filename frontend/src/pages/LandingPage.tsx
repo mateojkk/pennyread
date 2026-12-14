@@ -10,6 +10,7 @@ import { formatShannonsAsCredits } from '../utils/credits';
 import { GrassHillsCanvas } from '../components/landing/GrassHillsCanvas';
 import { HeroInteractiveBoard } from '../components/landing/HeroInteractiveBoard';
 import { UseCaseCards } from '../components/landing/UseCaseCards';
+import { BrandLogo } from '../components/BrandLogo';
 
 const MARQUEE_ITEMS = [
   'Academics',
@@ -85,7 +86,8 @@ export function LandingPage() {
         <header className="glp-nav">
           <div className="glp-nav-left">
             <Link to="/" className="glp-brand" aria-label="Pennyread home">
-              Pennyread
+              <BrandLogo size={26} variant="onBlue" />
+              <span>Pennyread</span>
             </Link>
             <nav className="glp-nav-links" aria-label="Landing navigation">
               <a href="#use-cases">Use cases</a>

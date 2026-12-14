@@ -11,12 +11,12 @@
   --border: #e4e4e7;
   --border-strong: #d4d4d8;
 
-  --accent: #0b0b0f;
-  --accent-hover: #27272a;
+  --accent: #1b48e8;
+  --accent-hover: #153ac2;
   --accent-ink: #ffffff;
-  --accent-soft: #f4f4f5;
-  --accent-soft-hover: #e4e4e7;
-  --accent-border: #d4d4d8;
+  --accent-soft: rgba(27, 72, 232, 0.08);
+  --accent-soft-hover: rgba(27, 72, 232, 0.14);
+  --accent-border: rgba(27, 72, 232, 0.24);
 
   --live: #16a34a;
   --live-soft: #ecfdf5;
@@ -50,8 +50,8 @@
   --shadow-md: 0 10px 28px rgba(11, 11, 15, 0.08);
   --shadow-lg: 0 24px 54px rgba(11, 11, 15, 0.16);
 
-  --sidebar-w: 232px;
-  --sidebar-collapsed-w: 68px;
+  --sidebar-w: 188px;
+  --sidebar-collapsed-w: 58px;
   --mobile-header-h: 56px;
   --max-w: 1440px;
   --reading-w: 940px;
@@ -72,12 +72,12 @@
   --border: #26262b;
   --border-strong: #383840;
 
-  --accent: #f4f4f6;
-  --accent-hover: #d4d4d8;
-  --accent-ink: #0b0b0f;
-  --accent-soft: #1c1c21;
-  --accent-soft-hover: #27272d;
-  --accent-border: #383840;
+  --accent: #4f7bff;
+  --accent-hover: #6b92ff;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(79, 123, 255, 0.14);
+  --accent-soft-hover: rgba(79, 123, 255, 0.22);
+  --accent-border: rgba(79, 123, 255, 0.32);
 
   --live: #4ade80;
   --live-soft: rgba(74, 222, 128, 0.14);
@@ -308,17 +308,17 @@ button:focus {
   flex-shrink: 0;
   background: var(--surface);
   border-right: 1px solid var(--border);
-  padding: 16px 12px;
+  padding: 14px 10px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   z-index: 40;
   transition: width 0.2s ease, padding 0.2s ease;
 }
 
 .site-sidebar.collapsed {
   width: var(--sidebar-collapsed-w);
-  padding: 16px 10px;
+  padding: 14px 8px;
 }
 
 .sidebar-head {
@@ -330,12 +330,10 @@ button:focus {
 }
 
 .site-sidebar.collapsed .sidebar-head {
+  flex-direction: column;
   justify-content: center;
   padding: 0;
-}
-
-.site-sidebar.collapsed .sidebar-brand-link {
-  display: none;
+  gap: 10px;
 }
 
 .site-sidebar.collapsed .sidebar-text {
@@ -375,14 +373,15 @@ button:focus {
 .brand-link {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   font-family: var(--font-sans);
-  font-size: 19px;
-  font-weight: 500;
+  font-size: 17px;
+  font-weight: 400;
   letter-spacing: -0.02em;
   color: var(--ink);
   min-height: 40px;
   overflow: hidden;
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -557,9 +556,9 @@ button:focus {
   padding: 0 12px;
   min-height: 36px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -567,7 +566,7 @@ button:focus {
 }
 
 .credit-pill:hover {
-  background: var(--accent-soft-hover);
+  background: var(--surface-muted);
 }
 
 .credit-pill:active {
@@ -814,13 +813,13 @@ button:focus {
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: var(--bg);
   box-shadow: var(--shadow-sm);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  opacity: 0.86;
 }
 
 .btn-secondary {
@@ -885,7 +884,7 @@ button:focus {
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--ink-muted);
   margin: 0 0 10px;
 }
 
@@ -958,7 +957,7 @@ button:focus {
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--ink-muted);
 }
 
 .meta-status-live {
@@ -1784,8 +1783,8 @@ button:focus {
 
 .locked-card.next-up,
 .active-chats-card {
-  border-color: var(--accent-border);
-  background: var(--next-card-bg);
+  border-color: var(--border-strong);
+  background: var(--surface);
 }
 
 .locked-card.next-up {
@@ -1906,7 +1905,7 @@ button:focus {
 
 .chat-meter-fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--ink);
   transition: width 0.35s ease;
 }
 
@@ -1923,9 +1922,9 @@ button:focus {
 }
 
 .chat-banner.free {
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
 }
 
 .chat-banner.warn {
@@ -1991,8 +1990,8 @@ button:focus {
 }
 
 .msg-row.mine .msg-bubble {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .msg-row.theirs .msg-bubble {
@@ -2117,7 +2116,7 @@ button:focus {
   height: 36px;
   border-radius: 0;
   background: var(--surface-muted);
-  color: var(--accent);
+  color: var(--ink-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2236,8 +2235,8 @@ button:focus {
 
 .stepper-item.active {
   border-color: transparent;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--ink);
+  color: var(--bg);
   outline: none;
 }
 
@@ -2339,7 +2338,7 @@ button:focus {
 }
 
 .stat-value.highlight {
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .dashboard-grid {
@@ -2441,9 +2440,9 @@ button:focus {
 }
 
 .preset-btn.selected {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
 }
 
 /* ---------- Non-blocking Setup Dock ---------- */
@@ -2529,8 +2528,8 @@ button:focus {
 }
 
 .toast.success {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: var(--bg);
   border-color: transparent;
 }
 
