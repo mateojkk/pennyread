@@ -42,10 +42,25 @@ export interface AppDeps {
 }
 
 export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
-  const app = Fastify({ logger: process.env.NODE_ENV !== 'test' });
+  // trustProxy: behind Render or a tunnel, rate limits must see the real client address, not the proxy's.
+  const app = Fastify({ logger: process.env.NODE_ENV !== 'test', trustProxy: true });
   await app.register(cors, { origin: cfg.allowedOrigins });
   await app.register(rateLimit, { max: 600, timeWindow: '1 minute' });
   await app.register(websocket);
+
+  // Be forgiving about request bodies: a POST with no body, no content-type or an empty JSON body is treated as {}.
+  app.removeAllContentTypeParsers();
+  const parseBody = (_req: unknown, body: unknown, done: (err: Error | null, value?: unknown) => void) => {
+    const text = typeof body === 'string' ? body.trim() : '';
+    if (!text) return done(null, {});
+    try {
+      done(null, JSON.parse(text));
+    } catch {
+      done(new ApiError(400, 'INVALID_INPUT', 'Invalid JSON body.'));
+    }
+  };
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, parseBody);
+  app.addContentTypeParser('*', { parseAs: 'string' }, parseBody);
 
   const hub = new Hub();
   const engine = createChatEngine({ db, payments, hub, cfg });
@@ -57,6 +72,9 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
     if (err instanceof ZodError) {
       const message = err.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; ');
       return reply.status(400).send({ error: { code: 'INVALID_INPUT', message } });
+    }
+    if (err?.statusCode === 400) {
+      return reply.status(400).send({ error: { code: 'INVALID_INPUT', message: 'That request was not valid.' } });
     }
     if (err?.statusCode === 429) {
       return reply.status(429).send({ error: { code: 'RATE_LIMITED', message: 'Slow down a little.' } });
@@ -211,7 +229,7 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
   // ---------- payments ----------
   const inflight = new Map<string, Promise<InvoiceRow>>();
 
-  app.post('/api/sections/:id/invoice', async (req) => {
+  app.post('/api/sections/:id/invoice', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
     const { id } = idParam.parse(req.params);
     const user = requireUser(db, req);
     const sec = getSection(id);
@@ -278,9 +296,13 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
     return { status: 'pending', unlocked: false };
   });
 
-  app.post('/api/credit/starter', async (req) => {
+  app.post('/api/credit/starter', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
     const body = z.object({ ckbAddress: z.string().min(10).max(250) }).parse(req.body);
     const user = requireUser(db, req);
+    // Global cap so the treasury cannot be drained: at most N starter grants in any 24 hours.
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const grantedToday = (db.prepare('SELECT COUNT(*) AS n FROM users WHERE starter_granted_at > ?').get(since) as { n: number }).n;
+    if (grantedToday >= cfg.starterDailyCap) throw new ApiError(429, 'CAP_REACHED', 'Starter credit is busy right now. Try again later.');
     const claimed = db.prepare('UPDATE users SET starter_granted_at = ?, ckb_address = ? WHERE id = ? AND starter_granted_at IS NULL').run(nowIso(), body.ckbAddress, user.id);
     if (claimed.changes === 0) throw new ApiError(409, 'ALREADY_GRANTED', 'Starter credit was already added.');
     try {

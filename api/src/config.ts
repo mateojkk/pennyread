@@ -16,6 +16,7 @@ export const config = {
   maxChatCapShannons: big(env.MAX_CHAT_CAP_SHANNONS, '10000000000'),
   invoiceTtlSeconds: num(env.INVOICE_TTL_SECONDS, 600),
   starterCreditShannons: big(env.STARTER_CREDIT_SHANNONS, '50000000000'),
+  starterDailyCap: num(env.STARTER_DAILY_CAP, 50),
   publisherIdleSeconds: num(env.PUBLISHER_IDLE_SECONDS, 60),
   paymentWarnSeconds: num(env.PAYMENT_WARN_SECONDS, 15),
   paymentFailSeconds: num(env.PAYMENT_FAIL_SECONDS, 30),
