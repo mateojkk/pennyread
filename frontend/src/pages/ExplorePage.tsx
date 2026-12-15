@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { isAppError } from '../services/errors';
@@ -6,11 +6,13 @@ import type { Category, PieceSummary } from '../types/models';
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
 import { formatShannonsAsCredits } from '../utils/credits';
+import { authorPath } from '../utils/identity';
 
 export function ExplorePage() {
   const { isOnline } = useApp();
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [query, setQuery] = useState('');
   const [pieces, setPieces] = useState<PieceSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,37 +41,53 @@ export function ExplorePage() {
     return () => controller.abort();
   }, [loadData, selectedCategory]);
 
+  const visiblePieces = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return pieces;
+    return pieces.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.publisher.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q),
+    );
+  }, [pieces, query]);
+
   return (
     <section className="page-section">
       <div className="wrap">
-        <p className="eyebrow">Explore</p>
-        <h1 className="h1-page">Choose something to read</h1>
-        <p className="muted" style={{ margin: '10px 0 0', fontSize: 16 }}>
-          Every piece opens with a free first section. Read at your own pace.
-        </p>
-
-        <div className="filter-row" role="tablist" aria-label="Filter by category">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={selectedCategory === 'all'}
-            className={`filter-tab${selectedCategory === 'all' ? ' active' : ''}`}
-            onClick={() => setSelectedCategory('all')}
-          >
-            All
-          </button>
-          {categories.map((cat) => (
+        <div className="board-toolbar">
+          <div className="filter-row" role="tablist" aria-label="Filter by category">
             <button
-              key={cat.id}
               type="button"
               role="tab"
-              aria-selected={selectedCategory === cat.id}
-              className={`filter-tab${selectedCategory === cat.id ? ' active' : ''}`}
-              onClick={() => setSelectedCategory(cat.id)}
+              aria-selected={selectedCategory === 'all'}
+              className={`filter-tab${selectedCategory === 'all' ? ' active' : ''}`}
+              onClick={() => setSelectedCategory('all')}
             >
-              {cat.name}
+              All
             </button>
-          ))}
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={selectedCategory === cat.id}
+                className={`filter-tab${selectedCategory === cat.id ? ' active' : ''}`}
+                onClick={() => setSelectedCategory(cat.id)}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="search"
+            className="board-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search pieces…"
+            aria-label="Search pieces"
+          />
         </div>
 
         {!isOnline && pieces.length === 0 ? (
@@ -78,16 +96,26 @@ export function ExplorePage() {
           <LoadingState lines={3} />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void loadData(selectedCategory)} />
-        ) : pieces.length === 0 ? (
+        ) : visiblePieces.length === 0 ? (
           <EmptyState
-            title="Nothing in this category yet"
+            title={query.trim() ? 'No matching pieces' : 'Nothing in this category yet'}
             message={
-              selectedCategory === 'all'
-                ? 'Be the first to publish a piece on Pennyread.'
-                : 'Try another category or publish a new piece here.'
+              query.trim()
+                ? 'Try another search term or clear your filter.'
+                : selectedCategory === 'all'
+                  ? 'Be the first to publish a piece on Pennyread.'
+                  : 'Try another category or publish a new piece here.'
             }
             action={
-              selectedCategory !== 'all' ? (
+              query.trim() ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setQuery('')}
+                >
+                  Clear search
+                </button>
+              ) : selectedCategory !== 'all' ? (
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -103,28 +131,38 @@ export function ExplorePage() {
             }
           />
         ) : (
-          <div className="pieces-grid">
-            {pieces.map((piece) => (
-              <Link
-                key={piece.id}
-                to={`/piece/${encodeURIComponent(piece.id)}`}
-                className="card card-interactive piece-card"
-              >
-                <div className="piece-card-top">
-                  <span className="meta-label">{piece.category}</span>
-                  <span className="quiet" style={{ fontSize: 13 }}>
-                    {piece.sectionCount} {piece.sectionCount === 1 ? 'section' : 'sections'}
-                  </span>
+          <div className="piece-feed">
+            {visiblePieces.map((piece) => (
+              <div key={piece.id} className="piece-row">
+                <div className="piece-row-body">
+                  <Link
+                    to={`/piece/${encodeURIComponent(piece.id)}`}
+                    className="piece-row-title-link"
+                  >
+                    <h2 className="piece-row-title">{piece.title}</h2>
+                  </Link>
+                  <div className="piece-row-meta">
+                    <Link to={authorPath(piece.publisher)} className="author-link">
+                      {piece.publisher}
+                    </Link>
+                    <span>·</span>
+                    <span>{piece.category}</span>
+                    <span>·</span>
+                    <span className="tabular">
+                      {piece.sectionCount} {piece.sectionCount === 1 ? 'section' : 'sections'}
+                    </span>
+                  </div>
                 </div>
-                <h2 className="piece-card-title">{piece.title}</h2>
-                <p className="piece-card-by">By {piece.publisher}</p>
-                <div className="piece-card-footer">
-                  <span>First section free</span>
-                  <span className="price-tag tabular">
+                <Link
+                  to={`/piece/${encodeURIComponent(piece.id)}`}
+                  className="piece-row-right"
+                >
+                  <span className="price-tag tabular" style={{ fontSize: 14 }}>
                     From {formatShannonsAsCredits(piece.startingPrice)}
                   </span>
-                </div>
-              </Link>
+                  <span className="piece-row-free">First section free</span>
+                </Link>
+              </div>
             ))}
           </div>
         )}

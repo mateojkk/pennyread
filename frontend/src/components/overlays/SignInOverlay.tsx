@@ -1,63 +1,32 @@
-import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Mail, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { auth } from '../../services/auth';
-import { isAppError } from '../../services/errors';
 
 export function SignInOverlay() {
-  const { activeOverlay, closeOverlay, handleSignedIn, isOnline } = useApp();
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { activeOverlay, closeOverlay, isOnline } = useApp();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeOverlay === 'signin') {
-      setStep('email');
-      setCode('');
       setError(null);
-      setBusy(false);
     }
   }, [activeOverlay]);
 
   if (activeOverlay !== 'signin') return null;
 
-  async function onSubmitEmail(e: React.FormEvent) {
-    e.preventDefault();
+  function handleContinue() {
     setError(null);
     if (!isOnline) {
       setError('You’re offline. Check your connection and try again.');
       return;
     }
-    setBusy(true);
-    try {
-      const { normalizedEmail } = await auth.requestLoginCode(email);
-      setEmail(normalizedEmail);
-      setStep('code');
-    } catch (err) {
-      setError(isAppError(err) ? err.userMessage : 'Enter a valid email address.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onSubmitCode(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!isOnline) {
-      setError('You’re offline. Check your connection and try again.');
+    const opened = auth.openProviderSignIn();
+    if (!opened) {
+      setError('Sign-in is still getting ready. Try again in a moment.');
       return;
     }
-    setBusy(true);
-    try {
-      const session = await auth.verifyLoginCode(email, code);
-      handleSignedIn(session);
-    } catch (err) {
-      setError(isAppError(err) ? err.userMessage : 'Enter the 6-digit code from your email.');
-    } finally {
-      setBusy(false);
-    }
+    closeOverlay();
   }
 
   return (
@@ -74,12 +43,10 @@ export function SignInOverlay() {
         <div className="modal-header">
           <div>
             <h2 id="signin-title" className="modal-title">
-              {step === 'email' ? 'Sign in to continue' : 'Check your email'}
+              Sign in to continue
             </h2>
-            <p className="muted" style={{ margin: '6px 0 0', fontSize: 14 }}>
-              {step === 'email'
-                ? 'We’ll send a one-time code and add starter credit so you can read on right away.'
-                : `Enter the 6-digit code we sent to ${email}.`}
+            <p className="muted" style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.5 }}>
+              We’ll email you a one-time code and add starter credit so you can read on right away.
             </p>
           </div>
           <button
@@ -92,71 +59,21 @@ export function SignInOverlay() {
           </button>
         </div>
 
-        {step === 'email' ? (
-          <form onSubmit={onSubmitEmail} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div className="field">
-              <label htmlFor="signin-email" className="field-label">
-                Email address
-              </label>
-              <input
-                id="signin-email"
-                type="email"
-                className="input"
-                autoComplete="email"
-                autoFocus
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-              {error && <div className="field-error">{error}</div>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {error && (
+            <div className="field-error" role="alert">
+              {error}
             </div>
-            <button type="submit" className="btn btn-primary btn-full" disabled={busy}>
-              {busy ? 'Sending code…' : 'Send code'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={onSubmitCode} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div className="field">
-              <label htmlFor="signin-code" className="field-label">
-                One-time code
-              </label>
-              <input
-                id="signin-code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoFocus
-                maxLength={6}
-                required
-                className="input tabular"
-                style={{ letterSpacing: '0.24em', fontSize: 20, textAlign: 'center' }}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
-                placeholder="000000"
-              />
-              <span className="field-hint">
-                You can keep reading while your balance finishes getting ready.
-              </span>
-              {error && <div className="field-error">{error}</div>}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <button type="submit" className="btn btn-primary btn-full" disabled={busy || code.length < 6}>
-                {busy ? 'Signing in…' : 'Continue'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-full"
-                onClick={() => {
-                  setStep('email');
-                  setError(null);
-                }}
-              >
-                Use a different email
-              </button>
-            </div>
-          </form>
-        )}
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-full"
+            onClick={handleContinue}
+          >
+            <Mail size={15} aria-hidden="true" />
+            Continue with email
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Lock, MessageSquare, RefreshCw } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  Lock,
+  MessageSquare,
+  RefreshCw,
+} from 'lucide-react';
 import { api } from '../services/api';
 import { isAppError } from '../services/errors';
 import { unlockSection } from '../services/unlock';
-import type { AuthSession, PieceDetail, PieceSection } from '../types/models';
+import type { AuthSession, PieceDetail, PieceProof, PieceSection } from '../types/models';
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
-import { formatShannonsAsCredits } from '../utils/credits';
-
-function renderParagraphs(body: string) {
-  return body
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((paragraph, idx) => <p key={idx}>{paragraph}</p>);
-}
+import { formatLongDate, formatShannonsAsCredits } from '../utils/credits';
+import { renderArticleBody } from '../utils/articleFormat';
+import { authorPath } from '../utils/identity';
+import { UserAvatar } from '../components/UserAvatar';
 
 export function PiecePage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +32,9 @@ export function PiecePage() {
   } = useApp();
 
   const [piece, setPiece] = useState<PieceDetail | null>(null);
+  const [proof, setProof] = useState<PieceProof | null>(null);
+  const [proofOpen, setProofOpen] = useState(false);
+  const proofContainerRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -46,9 +51,14 @@ export function PiecePage() {
       setLoading(true);
       setError(null);
       setNotFound(false);
+      setProofOpen(false);
       try {
-        const data = await api.getPiece(id, signal);
+        const [data, proofData] = await Promise.all([
+          api.getPiece(id, signal),
+          api.getPieceProof(id, signal).catch(() => null),
+        ]);
         setPiece(data);
+        setProof(proofData);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         if (isAppError(err) && err.code === 'NOT_FOUND') {
@@ -62,6 +72,24 @@ export function PiecePage() {
     },
     [id],
   );
+
+  useEffect(() => {
+    if (!proofOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (proofContainerRef.current && !proofContainerRef.current.contains(e.target as Node)) {
+        setProofOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProofOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [proofOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -208,28 +236,81 @@ export function PiecePage() {
             <span className="quiet" style={{ fontSize: 13 }}>
               {piece.sections.length} {piece.sections.length === 1 ? 'section' : 'sections'}
             </span>
+            {proof?.anchored && (
+              <>
+                <span className="quiet" style={{ fontSize: 13 }}>·</span>
+                <div className="verified-wrap" ref={proofContainerRef}>
+                  <button
+                    type="button"
+                    className="verified-trigger"
+                    aria-expanded={proofOpen}
+                    onClick={() => setProofOpen((prev) => !prev)}
+                  >
+                    <CheckCircle2 size={13} aria-hidden="true" />
+                    <span>Verified original</span>
+                  </button>
+
+                  {proofOpen && (
+                    <div className="verified-popover" role="dialog" aria-label="Original verification">
+                      <p className="verified-popover-text">
+                        {proof.anchoredAt
+                          ? `This exact text was saved with a public timestamp on ${formatLongDate(proof.anchoredAt)}.`
+                          : 'This exact text was saved with a public timestamp.'}
+                      </p>
+                      {proof.explorerUrl && (
+                        <a
+                          href={proof.explorerUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="verified-proof-link"
+                        >
+                          <span>View proof</span>
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           <h1 className="h1-page">{piece.title}</h1>
           {piece.description && <p className="piece-description">{piece.description}</p>}
 
           <div className="piece-author-bar">
-            <div className="piece-author-info">
-              <span className="piece-author-name">
-                <span>{piece.publisher}</span>
-                <span className="quiet" style={{ fontSize: 13 }}>·</span>
-                {piece.publisherOnline ? (
-                  <span className="meta-status-live">
-                    <span className="live-dot live-dot-pulse" aria-hidden="true" />
-                    Available now
-                  </span>
-                ) : (
-                  <span className="quiet" style={{ fontSize: 13 }}>Away</span>
-                )}
-              </span>
-              <span className="piece-author-rate tabular">
-                {formatShannonsAsCredits(piece.chatRateShannons)} per minute · first minute free
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <Link to={authorPath(piece.publisher)} aria-label={`View ${piece.publisher}'s profile`}>
+                <UserAvatar
+                  seed={
+                    session &&
+                    session.displayName.trim().toLowerCase() === piece.publisher.trim().toLowerCase()
+                      ? session.email
+                      : piece.publisher
+                  }
+                  size={38}
+                  label={piece.publisher}
+                />
+              </Link>
+              <div className="piece-author-info">
+                <span className="piece-author-name">
+                  <Link to={authorPath(piece.publisher)} className="author-link">
+                    {piece.publisher}
+                  </Link>
+                  <span className="quiet" style={{ fontSize: 13 }}>·</span>
+                  {piece.publisherOnline ? (
+                    <span className="meta-status-live">
+                      <span className="live-dot live-dot-pulse" aria-hidden="true" />
+                      Available now
+                    </span>
+                  ) : (
+                    <span className="quiet" style={{ fontSize: 13 }}>Away</span>
+                  )}
+                </span>
+                <span className="piece-author-rate tabular">
+                  {formatShannonsAsCredits(piece.chatRateShannons)} per minute · first minute free
+                </span>
+              </div>
             </div>
 
             <button type="button" className="btn btn-secondary" onClick={handleChatTap}>
@@ -277,7 +358,7 @@ export function PiecePage() {
                     <h2 id={`sec-heading-${section.id}`} className="section-heading">
                       {section.title}
                     </h2>
-                    <div className="prose">{renderParagraphs(section.body)}</div>
+                    <div className="prose">{renderArticleBody(section.body)}</div>
                   </section>
                 );
               }

@@ -311,8 +311,8 @@ export function AuthorChatPage() {
             </p>
           </div>
           <div className="chat-ended-actions">
-            <Link to="/dashboard" className="btn btn-primary">
-              Back to dashboard
+            <Link to="/earnings" className="btn btn-primary">
+              Back to earnings
             </Link>
           </div>
         </div>

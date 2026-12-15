@@ -1,16 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, MessageSquare, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, BookOpen, MessageSquare, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 import { isAppError } from '../services/errors';
-import type { PublisherDashboard } from '../types/models';
+import { formatCreditsAsUsd, useCreditUsdRate } from '../services/pricing';
+import type { PublisherBalance, PublisherDashboard, PublisherPayout } from '../types/models';
 import { useApp } from '../context/AppContext';
 import { EmptyState, ErrorState, LoadingState, OfflineState } from '../components/StateViews';
-import { formatShannonsAsCredits, formatTimeOfDay } from '../utils/credits';
+import { WithdrawSheet } from '../components/overlays/WithdrawSheet';
+import {
+  formatCredits,
+  formatShannonsAsCredits,
+  formatTimeOfDay,
+  shannonsToCredits,
+} from '../utils/credits';
+
+const EMPTY_BALANCE: PublisherBalance = {
+  earnedShannons: '0',
+  paidOutShannons: '0',
+  availableShannons: '0',
+  minPayoutShannons: '100000000',
+};
 
 export function PublisherDashboardPage() {
   const { session, isOnline, openSignIn } = useApp();
+  const usdPerCredit = useCreditUsdRate();
   const [dashboard, setDashboard] = useState<PublisherDashboard | null>(null);
+  const [balance, setBalance] = useState<PublisherBalance>(EMPTY_BALANCE);
+  const [payouts, setPayouts] = useState<PublisherPayout[]>([]);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,8 +43,23 @@ export function PublisherDashboardPage() {
         setError(null);
       }
       try {
-        const data = await api.getPublisherDashboard(signal);
+        const [data, bal, history] = await Promise.all([
+          api.getPublisherDashboard(signal),
+          api.getPublisherBalance(signal).catch(() => null),
+          api.listPublisherPayouts(signal).catch(() => null),
+        ]);
         setDashboard(data);
+        if (bal) {
+          setBalance(bal);
+        } else {
+          setBalance((prev) => ({
+            ...prev,
+            earnedShannons: data.totalEarningsShannons,
+          }));
+        }
+        if (history) {
+          setPayouts(history);
+        }
         setError(null);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -50,6 +83,8 @@ export function PublisherDashboardPage() {
   useEffect(() => {
     if (!session) {
       setDashboard(null);
+      setBalance(EMPTY_BALANCE);
+      setPayouts([]);
       setLoading(false);
       return;
     }
@@ -86,8 +121,8 @@ export function PublisherDashboardPage() {
       <section className="page-section">
         <div className="wrap">
           <EmptyState
-            title="Sign in to open your publisher dashboard"
-            message="Track your live earnings, reader unlocks, and active chats in one place."
+            title="Sign in to view your earnings"
+            message="Track your earnings, withdraw credits, and join live reader chats in one place."
             action={
               <button type="button" className="btn btn-primary" onClick={() => openSignIn()}>
                 Sign in
@@ -106,40 +141,20 @@ export function PublisherDashboardPage() {
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            gap: 16,
-            marginBottom: 28,
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            gap: 8,
+            marginBottom: 20,
           }}
         >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <p className="eyebrow" style={{ margin: 0 }}>
-                Publisher dashboard
-              </p>
-              <span className="quiet" style={{ fontSize: 12 }}>·</span>
-              <span className="meta-status-live">
-                <span className="live-dot live-dot-pulse" aria-hidden="true" />
-                Live
-              </span>
-            </div>
-            <h1 className="h1-page">Your earnings &amp; readers</h1>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void loadDashboard(false)}
-            >
-              <RefreshCw size={15} aria-hidden="true" />
-              Refresh
-            </button>
-            <Link to="/publish" className="btn btn-primary">
-              <Plus size={16} aria-hidden="true" />
-              New piece
-            </Link>
-          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void loadDashboard(false)}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh
+          </button>
         </div>
 
         {!isOnline && !dashboard ? (
@@ -153,22 +168,80 @@ export function PublisherDashboardPage() {
           />
         ) : (
           <>
-            <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-label">Total earnings</div>
-                <div className="stat-value highlight tabular">
-                  {formatShannonsAsCredits(dashboard.totalEarningsShannons)}
+            {(() => {
+              const totalEarnedCredits = shannonsToCredits(dashboard.totalEarningsShannons);
+              const totalEarnedUsd = formatCreditsAsUsd(totalEarnedCredits, usdPerCredit);
+              return (
+                <div className="board-metrics-bar tabular">
+                  <span>
+                    <b>{formatCredits(totalEarnedCredits)}</b> total earned
+                    {totalEarnedUsd && totalEarnedCredits > 0 ? ` (${totalEarnedUsd})` : ''}
+                  </span>
+                  <span>
+                    <b>{dashboard.readers}</b> {dashboard.readers === 1 ? 'reader' : 'readers'}
+                  </span>
+                  <span>
+                    <b>{dashboard.chatSessions}</b>{' '}
+                    {dashboard.chatSessions === 1 ? 'chat session' : 'chat sessions'}
+                  </span>
                 </div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-label">Readers</div>
-                <div className="stat-value tabular">{dashboard.readers}</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-label">Chat sessions</div>
-                <div className="stat-value tabular">{dashboard.chatSessions}</div>
-              </div>
-            </div>
+              );
+            })()}
+
+            {(() => {
+              const availableCredits = shannonsToCredits(balance.availableShannons);
+              const paidOutCredits = shannonsToCredits(balance.paidOutShannons);
+              const availableUsd = formatCreditsAsUsd(availableCredits, usdPerCredit);
+              return (
+                <div className="card earnings-card" style={{ marginBottom: 20 }}>
+                  <div className="earnings-card-main">
+                    <div>
+                      <div className="stat-label" style={{ marginBottom: 6 }}>
+                        Earnings available to withdraw
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                        <div className="earnings-card-amount tabular">
+                          {formatCredits(availableCredits)}
+                        </div>
+                        {availableUsd && (
+                          <span className="quiet tabular" style={{ fontSize: 14 }}>
+                            {availableUsd} USD
+                          </span>
+                        )}
+                      </div>
+                      <p className="quiet" style={{ margin: '6px 0 0', fontSize: 13 }}>
+                        {availableCredits === 0
+                          ? 'Your earnings will appear here.'
+                          : paidOutCredits > 0
+                            ? `${formatCredits(paidOutCredits)} moved to your balance so far.`
+                            : 'Ready to move to your balance.'}
+                      </p>
+                    </div>
+
+                    <div className="earnings-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={availableCredits === 0}
+                        onClick={() => setWithdrawOpen(true)}
+                      >
+                        Withdraw
+                        <ArrowUpRight size={15} aria-hidden="true" />
+                      </button>
+                      {availableCredits === 0 && payouts.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setWithdrawOpen(true)}
+                        >
+                          Past withdrawals
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {dashboard.activeChats.length > 0 && (
               <div className="card active-chats-card" style={{ marginBottom: 20 }}>
@@ -263,6 +336,15 @@ export function PublisherDashboardPage() {
           </>
         )}
       </div>
+
+      <WithdrawSheet
+        open={withdrawOpen}
+        onClose={() => setWithdrawOpen(false)}
+        balance={balance}
+        payouts={payouts}
+        onBalanceUpdated={setBalance}
+        onPayoutCompleted={() => loadDashboard(true)}
+      />
     </section>
   );
 }

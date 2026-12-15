@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Copy, Check, LogOut, Receipt, X } from 'luci
 import { useApp } from '../../context/AppContext';
 import { isAppError } from '../../services/errors';
 import { formatCredits } from '../../utils/credits';
+import { UserAvatar } from '../UserAvatar';
 
 export function AccountOverlay() {
   const { activeOverlay, closeOverlay, session, balanceCredits, signOut, cashOut, showToast } =
@@ -52,13 +53,16 @@ export function AccountOverlay() {
     >
       <div className="modal-panel">
         <div className="modal-header">
-          <div>
-            <h2 id="account-overlay-title" className="modal-title">
-              Account
-            </h2>
-            <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
-              {session.email}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <UserAvatar seed={session.email} size={40} label={session.displayName} />
+            <div style={{ minWidth: 0 }}>
+              <h2 id="account-overlay-title" className="modal-title" style={{ fontSize: 18 }}>
+                {session.displayName}
+              </h2>
+              <p className="muted" style={{ margin: '2px 0 0', fontSize: 13 }}>
+                {session.email}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -73,9 +77,8 @@ export function AccountOverlay() {
         <div
           style={{
             padding: '16px 18px',
-            borderRadius: 'var(--radius-md)',
+            borderRadius: 12,
             background: 'var(--surface-muted)',
-            border: '1px solid var(--border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',

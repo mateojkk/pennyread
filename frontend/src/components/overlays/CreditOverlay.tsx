@@ -63,9 +63,10 @@ export function CreditOverlay() {
           <div
             className="tabular"
             style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: 36,
+              fontFamily: 'var(--font-sans)',
+              fontSize: 30,
               fontWeight: 500,
+              letterSpacing: '-0.03em',
               lineHeight: 1.1,
               color: isEmpty ? 'var(--danger)' : isLow ? 'var(--warn)' : 'var(--ink)',
             }}

@@ -108,6 +108,31 @@ export interface PublisherDashboard {
   activeChats: PublisherActiveChat[];
 }
 
+export interface PublisherBalance {
+  earnedShannons: string;
+  paidOutShannons: string;
+  availableShannons: string;
+  minPayoutShannons: string;
+}
+
+export interface PublisherPayout {
+  payoutId: string;
+  status: 'pending' | 'paid' | 'failed' | string;
+  amountShannons: string;
+  feeShannons: string;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface PieceProof {
+  pieceId: string;
+  contentHash: string;
+  anchored: boolean;
+  txHash: string | null;
+  anchoredAt: string | null;
+  explorerUrl: string | null;
+}
+
 export type ChatStopReason =
   | 'reader_stopped'
   | 'publisher_stopped'
@@ -209,6 +234,7 @@ export type AppErrorCode =
   | 'INVOICE_EXPIRED'
   | 'ROUTE_NOT_FOUND'
   | 'PAYMENT_FAILED'
+  | 'PAYOUT_FAILED'
   | 'CREDIT_FAILED'
   | 'NOT_FOUND'
   | 'INVALID_INPUT'
