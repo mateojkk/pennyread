@@ -14,7 +14,9 @@ This repo has two parts. Stay inside your own folder.
 
 The app is registered with KeyWay. The app ID is `keyway_zRzMxrj_j3Jacde8L_X1oZ1R`. It is public by design, so it is safe to commit. Put it in the UI's env file (for Vite, `VITE_KEYWAY_APP_ID`) and pass it to the KeyWay provider. Use the hosted Fiber node mode, which is the default.
 
-KeyWay only allows sign-in from the origins registered in its dashboard. If sign-in fails with an origin error, the address of your dev server needs to be added there.
+KeyWay only allows sign-in from the origins registered in its dashboard. If sign-in fails with an origin error, the address of your dev server (or the hosted site) needs to be added there.
+
+KeyWay asks for an emailed code at sign-in and again when the balance is set up. The setup screen should expect the second code. Opening the balance takes about one minute, and each payment takes a few seconds.
 
 ## Sign-in and identity
 
@@ -31,6 +33,19 @@ KeyWay only allows sign-in from the origins registered in its dashboard. If sign
 4. Chat: the server sends an `invoice_due` event over the WebSocket, the UI pays it automatically with no popup, and the server sends `payment_confirmed`.
 
 Amounts are strings of shannons (1 credit = 100,000,000). Never use floating point for money.
+
+Create the invoice right when the reader taps, not earlier. An expired invoice is rejected by the wallet with a message that says it is not valid.
+
+## Hosted demo mode (free hosting)
+
+The hosted API runs with simulated payments, because free hosting cannot keep a Fiber node running. The real payments are shown in the demo video with a local node.
+
+- `GET /healthz` returns `{ ok: true, payments: 'mock' }` or `{ ok: true, payments: 'fiber' }`. When it says `mock`, the UI must skip the KeyWay balance setup and the KeyWay payments. After asking for an invoice, just keep calling `POST /api/invoices/:id/confirm`: the hosted API marks the invoice paid by itself after about 1.5 seconds. Chat minute invoices are paid the same way, so ignore `invoice_due` events.
+- Starter credit also works in this mode (it returns a fake transaction), so the setup sheet can be skipped.
+- Withdraw works if the invoice text looks like `fibt-mock-<amountShannons>-<16 random hex characters>`, for example `fibt-mock-100000000-` followed by 16 hex characters. The fake invoice generator in the `fiber` module should produce that format.
+- Keep all of this inside the `fiber` module, so it is one switch. When `payments` is `fiber`, use the real KeyWay flow.
+- Optional, so the hosted site does not depend on KeyWay being up: in this mode let the reader sign in with any email address, with no code.
+- Show nothing about this in the UI. The only notice is the Testnet banner.
 
 ## Run the API locally (no Fiber node needed)
 

@@ -1,0 +1,29 @@
+# Free hosting for the API on Render (no credit card needed).
+# In Render: New + > Blueprint > pick this repository. Fill in ALLOWED_ORIGINS when asked:
+# the address of the hosted UI, for example https://pennyread.vercel.app (no trailing slash).
+#
+# Free web services sleep after 15 minutes without traffic and take 30 to 60 seconds to wake up.
+# Their disk is wiped on every restart and deploy, which is fine here: the demo content is seeded on start.
+# Payments run in simulated mode because free hosting cannot keep a Fiber node (its channel state would be lost).
+services:
+  - type: web
+    name: pennyread-api
+    runtime: node
+    plan: free
+    rootDir: api
+    buildCommand: npm install --include=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PAYMENTS_PROVIDER
+        value: mock
+      - key: MOCK_AUTO_PAY_MS
+        value: "1500"
+      - key: ANCHOR_PROVIDER
+        value: none
+      - key: DEV_ROUTES
+        value: "false"
+      - key: ALLOWED_ORIGINS
+        sync: false
