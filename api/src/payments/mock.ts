@@ -60,9 +60,19 @@ export class MockPayments implements PaymentsProvider {
   // Helpers for dev routes and tests
   markPaid(paymentHash: string): boolean {
     const inv = this.invoices.get(paymentHash);
-    if (!inv || inv.status !== 'open') return false;
+    if (!inv || (inv.status !== 'open' && inv.status !== 'held')) return false;
     inv.status = 'paid';
     return true;
+  }
+  /** A payment that reached the node but is not settled yet (Fiber state Received). */
+  markHeldByInvoice(invoice: string): boolean {
+    for (const inv of this.invoices.values()) {
+      if (inv.invoice === invoice && inv.status === 'open') {
+        inv.status = 'held';
+        return true;
+      }
+    }
+    return false;
   }
   markPaidByInvoice(invoice: string): boolean {
     for (const [hash, inv] of this.invoices) if (inv.invoice === invoice) return this.markPaid(hash);

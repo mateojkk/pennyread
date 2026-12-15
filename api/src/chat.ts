@@ -67,9 +67,7 @@ export function createChatEngine(deps: { db: DB; payments: PaymentsProvider; hub
     if (chat.status === 'ended') return chat.receipt_id ? { receiptId: chat.receipt_id } : null;
 
     const receiptId = db.transaction(() => {
-      if (chat.pending_invoice_id) {
-        db.prepare("UPDATE invoices SET status = 'cancelled' WHERE id = ? AND status = 'open'").run(chat.pending_invoice_id);
-      }
+      // The pending invoice is left open on purpose: if the payment still lands, reconcileLate() credits it.
       const piece = db.prepare('SELECT p.title, u.display_name AS publisher FROM pieces p JOIN users u ON u.id = p.publisher_id WHERE p.id = ?').get(chat.piece_id) as { title: string; publisher: string };
       const spent = BigInt(chat.spent_shannons);
       const rate = BigInt(chat.rate_shannons);
@@ -149,7 +147,9 @@ export function createChatEngine(deps: { db: DB; payments: PaymentsProvider; hub
         return;
       }
       const waited = now - (chat.pending_since_ms ?? now);
-      if (waited > cfg.paymentFailSeconds * 1000) {
+      // A payment that reached the node but is not settled yet is in flight: give it more time.
+      const limit = (status === 'held' ? cfg.paymentFailSeconds * 2 : cfg.paymentFailSeconds) * 1000;
+      if (waited > limit) {
         endChat(chat.id, 'payment_failed');
       } else if (waited > cfg.paymentWarnSeconds * 1000 && !chat.warned) {
         db.prepare("UPDATE chats SET status = 'paused', warned = 1 WHERE id = ?").run(chat.id);
@@ -168,7 +168,7 @@ export function createChatEngine(deps: { db: DB; payments: PaymentsProvider; hub
       const created = await payments.createInvoice({
         amountShannons: rate,
         description: `Chat: ${piece.title}`.slice(0, 100),
-        ttlSeconds: cfg.paymentFailSeconds + 60,
+        ttlSeconds: cfg.paymentFailSeconds + 5,
       });
       const invoiceId = uid();
       db.prepare('INSERT INTO invoices (id, user_id, kind, ref_id, amount_shannons, invoice_string, payment_hash, status, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
@@ -192,6 +192,70 @@ export function createChatEngine(deps: { db: DB; payments: PaymentsProvider; hub
     }
   }
 
+  /**
+   * A payment can land just after we gave up on it (the chat already ended). Standard invoices cannot be
+   * cancelled at the node, so the money is real. Credit it to the publisher and record it on the receipt,
+   * so no payment is ever lost. Idempotent: an invoice is settled once.
+   */
+  async function reconcileLate(): Promise<number> {
+    const rows = db
+      .prepare(
+        `SELECT i.id, i.payment_hash, i.amount_shannons, i.expires_at, c.id AS chat_id, c.piece_id, c.reader_id, c.publisher_id, c.receipt_id
+         FROM invoices i JOIN chats c ON c.id = i.ref_id
+         WHERE i.kind = 'chat_block' AND i.status = 'open' AND c.status = 'ended'`,
+      )
+      .all() as Array<{
+      id: string;
+      payment_hash: string;
+      amount_shannons: string;
+      expires_at: string;
+      chat_id: string;
+      piece_id: string;
+      reader_id: string;
+      publisher_id: string;
+      receipt_id: string | null;
+    }>;
+    let settled = 0;
+    for (const inv of rows) {
+      const status = await payments.getInvoiceStatus(inv.payment_hash);
+      if (status === 'paid') {
+        db.transaction(() => {
+          const changed = db.prepare("UPDATE invoices SET status = 'paid', paid_at = ? WHERE id = ? AND status = 'open'").run(nowIso(), inv.id).changes;
+          if (changed === 0) return;
+          const amount = BigInt(inv.amount_shannons);
+          const chat = db.prepare('SELECT spent_shannons FROM chats WHERE id = ?').get(inv.chat_id) as { spent_shannons: string };
+          db.prepare('UPDATE chats SET spent_shannons = ? WHERE id = ?').run((BigInt(chat.spent_shannons) + amount).toString(), inv.chat_id);
+          const piece = db.prepare('SELECT title FROM pieces WHERE id = ?').get(inv.piece_id) as { title: string };
+          db.prepare('INSERT INTO ledger (id, publisher_id, piece_id, reader_id, source, ref_id, label, amount_shannons, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+            uid(),
+            inv.publisher_id,
+            inv.piece_id,
+            inv.reader_id,
+            'chat',
+            inv.chat_id,
+            `Chat minute on ${piece.title} (paid late)`,
+            inv.amount_shannons,
+            nowIso(),
+          );
+          if (inv.receipt_id) {
+            const r = db.prepare('SELECT total_shannons, detail FROM receipts WHERE id = ?').get(inv.receipt_id) as { total_shannons: string; detail: string };
+            const detail = JSON.parse(r.detail);
+            detail.lines = [...(detail.lines ?? []), { label: 'Payment that arrived after the chat ended', amountShannons: inv.amount_shannons }];
+            db.prepare('UPDATE receipts SET total_shannons = ?, detail = ? WHERE id = ?').run((BigInt(r.total_shannons) + amount).toString(), JSON.stringify(detail), inv.receipt_id);
+          }
+          settled++;
+        })();
+        hub.emit(inv.chat_id, { type: 'late_payment', amountShannons: inv.amount_shannons }, 'reader');
+      } else if (status === 'expired' || status === 'cancelled' || Date.parse(inv.expires_at) < Date.now() - 60_000) {
+        // The node refuses payments after expiry, so nothing more can arrive.
+        db.prepare("UPDATE invoices SET status = 'expired' WHERE id = ? AND status = 'open'").run(inv.id);
+      }
+    }
+    return settled;
+  }
+
+  let lastReconcile = 0;
+
   async function tick(nowMs = Date.now()): Promise<void> {
     if (running) return;
     running = true;
@@ -204,6 +268,14 @@ export function createChatEngine(deps: { db: DB; payments: PaymentsProvider; hub
           console.error('chat step failed', chat.id, err);
         }
       }
+      if (Date.now() - lastReconcile > 5000) {
+        lastReconcile = Date.now();
+        try {
+          await reconcileLate();
+        } catch (err) {
+          console.error('late payment check failed', err);
+        }
+      }
     } finally {
       running = false;
     }
@@ -211,6 +283,7 @@ export function createChatEngine(deps: { db: DB; payments: PaymentsProvider; hub
 
   return {
     tick,
+    reconcileLate,
     heartbeat,
     endChat,
     getChat,
