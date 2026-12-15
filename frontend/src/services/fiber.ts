@@ -34,9 +34,8 @@ function detectPaymentsMode(): Promise<PaymentsMode> {
 
 function isLocalDevApi(): boolean {
   const base = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
-  if (!base) return true;
   try {
-    const url = new URL(base, window.location.origin);
+    const url = new URL(base || '/', window.location.origin);
     return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
   } catch {
     return false;

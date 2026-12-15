@@ -13,6 +13,30 @@ Last updated: Tue 15 Dec 2026, evening. Submissions close Fri 18 Dec, 23:59 UTC.
 2. When an item is finished and works, delete it from the list and commit. Do not leave finished items here.
 3. Never commit secrets: no `.env` files, keys or passwords. The KeyWay app ID is public and is fine.
 
+## Open to-do list (API)
+
+### 1. Move the whole app to one Vercel monorepo serverless deployment
+
+The owner wants the Vite frontend and Fastify API served from the same Vercel project (`pennyread`, `https://pennyread-eight.vercel.app`) using a monorepo with Vercel Services / serverless Functions, not Render. The UI agent must not edit `api/`, so the API agent owns this setup and must push it.
+
+Vercel project state already configured:
+- Project `pennyread` (`prj_2TRbAaSHXe8VuAYB6MgIvqIda35o`, team `mateodotdevs-projects`), Git branch `main`, Root Directory `.`, Node.js `22.x`.
+- Production, Preview and Development env vars already set: `VITE_KEYWAY_APP_ID=keyway_zRzMxrj_j3Jacde8L_X1oZ1R`, `DB_PATH=/tmp/pennyread.db`, `PAYMENTS_PROVIDER=mock`, `MOCK_AUTO_PAY_MS=1500`, `ANCHOR_PROVIDER=none`, `DEV_ROUTES=false`, `ALLOWED_ORIGINS=https://pennyread-eight.vercel.app`.
+- `VITE_API_URL` was removed so the frontend calls the API at same origin (`/api/...`, `/healthz`, `/ws/...`). The frontend already works with a relative API URL and detects `/healthz` for simulated payments.
+- Production is still serving the previous frontend-only deployment until this push goes out.
+
+What to do:
+1. Add a root `vercel.json` defining two services:
+   - `frontend`: root `frontend/`, framework `vite`, build command `npm run build`, output directory `dist`, SPA rewrite `/(.*)` to `/index.html`.
+   - `backend`: root `api/`, framework `fastify`.
+   Add project rewrites sending `/api/(.*)`, `/ws/(.*)` and `/healthz` to the `backend` service, and `/(.*)` to `frontend`.
+2. Make the Fastify API a Vercel Function. Vercel detects `api/server.ts`, `api/app.ts`, `api/index.ts`, `api/src/index.ts` etc. inside the `api/` service root. Ensure the entrypoint runs the full setup (open + seed DB, `createPayments()`, `buildApp`, `registerExtras`, anchor service, `engine.start()`, `anchors.start()`) and starts listening with Fastify for Vercel's serverless wrapper. Do not let import-time side effects break cold starts. Node must stay `22.x` (better-sqlite3 fails to install on newer Node); the project is already set to `22.x`.
+3. Verify `/healthz`, `/api/pieces`, the SPA route `/piece/piece-macro-notes`, starter credit, unlock, publish, withdraw and the chat WebSocket (`/ws/chats/:chatId` using `@fastify/websocket`) against the deployed same-origin app. WebSocket routing on Vercel Functions must be tested on a real deployment.
+4. Watch for two Vercel-specific limits:
+   - SQLite in `/tmp/pennyread.db` is ephemeral per function instance: cold starts reset it and instances do not share it. Use persistent storage (for example Turso/libSQL or another managed database) for a reliable hosted demo, or explicitly accept fresh demo data per cold start.
+   - The hosted demo must keep the simulated-payments mode unless real paid-node values are configured. Never commit secrets, `.vercel/` or `.env*` files.
+5. Commit the deployment changes (including root `vercel.json` and any required API entrypoint/config changes) and push to `origin main` so Git deploys them. Then verify the production URL, remove this item from AGENTS.md, and commit.
+
 ## Open to-do list (UI)
 
 What already works and needs no change: all screens exist, the UI calls the real API through `src/services/api.ts`, KeyWay sign-in is wired, Withdraw and Verified original are in, and the KeyWay approval dialogs are replaced with plain-language ones. The hosted UI is at `https://pennyread-eight.vercel.app` (Vercel project `pennyread`, root directory `frontend`) and points at `https://pennyread-api-y2xr.onrender.com` in simulated-payments mode. The owner must add `https://pennyread-eight.vercel.app` to the KeyWay dashboard's allowed origins.
