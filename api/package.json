@@ -13,6 +13,10 @@
   "engines": {
     "node": ">=20"
   },
+  "allowScripts": {
+    "better-sqlite3": true,
+    "esbuild": true
+  },
   "dependencies": {
     "@ckb-ccc/core": "^1.25.0",
     "@fastify/cors": "^10.1.0",
