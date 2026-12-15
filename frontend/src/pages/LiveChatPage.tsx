@@ -47,6 +47,7 @@ export function LiveChatPage() {
   const payDueInvoice = useCallback(
     async (invoiceId: string, invoice: string, amountShannons: string) => {
       if (!session) return;
+      if (await fiber.usesSimulatedPayments()) return;
       if (paidInvoicesRef.current.has(invoiceId)) return;
       paidInvoicesRef.current.add(invoiceId);
       try {

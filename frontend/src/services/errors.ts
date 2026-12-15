@@ -6,6 +6,7 @@ const ERROR_MESSAGES: Record<AppErrorCode, string> = {
   ALREADY_GRANTED: 'Starter credit was already added.',
   UNAUTHENTICATED: 'Sign in to continue.',
   RATE_LIMITED: 'Slow down a little. Try again in a moment.',
+  CAP_REACHED: 'Starter credit is busy right now. Try again later.',
   INSUFFICIENT_BALANCE: 'You’re out of credit.',
   INVOICE_EXPIRED: 'That took too long. Try again.',
   ROUTE_NOT_FOUND: 'We can’t reach the author right now. Try again in a moment.',

@@ -8,8 +8,42 @@ const BALANCE_PREFIX = 'pennyread.balance.v1:';
 const READY_PREFIX = 'pennyread.ready.v1:';
 const FALLBACK_STARTER_SHANNONS = '50000000000';
 
+type PaymentsMode = 'mock' | 'fiber';
+let paymentsMode: PaymentsMode | null = null;
+let paymentsModePromise: Promise<PaymentsMode> | null = null;
+
 type BalanceListener = (balanceShannons: string) => void;
 const listeners = new Set<BalanceListener>();
+
+function detectPaymentsMode(): Promise<PaymentsMode> {
+  if (paymentsMode) return Promise.resolve(paymentsMode);
+  if (!paymentsModePromise) {
+    paymentsModePromise = api
+      .getHealth()
+      .then((health) => {
+        paymentsMode = health.payments === 'fiber' ? 'fiber' : 'mock';
+        return paymentsMode;
+      })
+      .catch(() => {
+        paymentsModePromise = null;
+        return 'fiber' as const;
+      });
+  }
+  return paymentsModePromise;
+}
+
+function isLocalDevApi(): boolean {
+  const base = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+  if (!base) return true;
+  try {
+    const url = new URL(base, window.location.origin);
+    return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
+}
+
+void detectPaymentsMode();
 
 function keyForBalance(email: string): string {
   return `${BALANCE_PREFIX}${email.toLowerCase()}`;
@@ -112,8 +146,12 @@ export const fiber = {
   ): Promise<string> {
     onStage('signed_in');
     await wait(260);
+    const mode = await detectPaymentsMode();
 
     onStage('starter_credit');
+    if (mode === 'mock' && localStorage.getItem(keyForReady(session.email)) === '1') {
+      return readBalance(session.email).toString();
+    }
     try {
       const granted = await api.claimStarterCredit(session.accountAddress);
       const next = readBalance(session.email) + BigInt(granted.amountShannons);
@@ -123,9 +161,23 @@ export const fiber = {
         if (localStorage.getItem(keyForBalance(session.email)) === null) {
           writeBalance(session.email, BigInt(FALLBACK_STARTER_SHANNONS));
         }
+      } else if (
+        isAppError(err) &&
+        (err.code === 'RATE_LIMITED' || err.code === 'CAP_REACHED')
+      ) {
+        // Do not block sign-in or setup when starter credit is temporarily busy.
+        if (localStorage.getItem(keyForBalance(session.email)) === null) {
+          writeBalance(session.email, BigInt(FALLBACK_STARTER_SHANNONS));
+        }
       } else {
         throw err;
       }
+    }
+
+    if (mode === 'mock') {
+      localStorage.setItem(keyForReady(session.email), '1');
+      onStage('ready');
+      return readBalance(session.email).toString();
     }
 
     onStage('preparing_balance');
@@ -149,6 +201,11 @@ export const fiber = {
     return readBalance(session.email).toString();
   },
 
+  /** True when the API runs with simulated payments and bills chats on its own. */
+  async usesSimulatedPayments(): Promise<boolean> {
+    return (await detectPaymentsMode()) === 'mock';
+  },
+
   /**
    * Pay a payment request automatically with zero confirmation dialog.
    * Uses KeyWay's estimatePayment + payInvoice for real Fiber requests,
@@ -156,18 +213,27 @@ export const fiber = {
    */
   async pay(paymentRequest: string, amountShannons: string, email: string): Promise<void> {
     const cost = BigInt(amountShannons);
+    const mode = await detectPaymentsMode();
 
     if (paymentRequest.startsWith('fibt-mock-')) {
       const current = readBalance(email);
       if (current < cost) {
         throw new AppError('INSUFFICIENT_BALANCE', 402);
       }
-      const res = await api.settleLocalPayment(paymentRequest);
-      if (!res.paid) {
-        throw new AppError('PAYMENT_FAILED', 502);
+      // Local API with DEV_ROUTES=true settles immediately through the dev route.
+      // The hosted API has no dev route and marks the request paid on its own after a moment.
+      if (mode === 'mock' && isLocalDevApi()) {
+        const res = await api.settleLocalPayment(paymentRequest);
+        if (!res.paid) {
+          throw new AppError('PAYMENT_FAILED', 502);
+        }
       }
       writeBalance(email, current - cost);
       return;
+    }
+
+    if (mode === 'mock') {
+      throw new AppError('PAYMENT_FAILED', 502);
     }
 
     const rt = getKeyWayRuntime();
@@ -211,6 +277,11 @@ export const fiber = {
     const amount = BigInt(amountShannons);
     if (amount <= 0n) {
       throw new AppError('INVALID_INPUT', 400);
+    }
+
+    const mode = await detectPaymentsMode();
+    if (mode === 'mock') {
+      return `fibt-mock-${amount.toString()}-${randomHex16()}`;
     }
 
     const rt = getKeyWayRuntime();

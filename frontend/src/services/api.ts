@@ -29,6 +29,7 @@ function mapBackendCode(status: number, rawCode?: string): AppErrorCode {
   if (rawCode === 'ALREADY_UNLOCKED') return 'ALREADY_UNLOCKED';
   if (rawCode === 'ALREADY_GRANTED') return 'ALREADY_GRANTED';
   if (rawCode === 'UNAUTHENTICATED' || status === 401) return 'UNAUTHENTICATED';
+  if (rawCode === 'CAP_REACHED') return 'CAP_REACHED';
   if (rawCode === 'RATE_LIMITED' || status === 429) return 'RATE_LIMITED';
   if (rawCode === 'INSUFFICIENT_BALANCE') return 'INSUFFICIENT_BALANCE';
   if (rawCode === 'PAYOUT_FAILED') return 'PAYOUT_FAILED';
@@ -135,6 +136,10 @@ function buildWsUrl(chatId: string, email: string): string {
  * Every screen calls only this module for data and real-time chat events.
  */
 export const api = {
+  getHealth(signal?: AbortSignal): Promise<{ ok: boolean; payments: string }> {
+    return request<{ ok: boolean; payments: string }>('/healthz', { signal });
+  },
+
   listCategories(signal?: AbortSignal): Promise<Category[]> {
     return request<Category[]>('/api/categories', { signal });
   },
