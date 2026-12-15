@@ -2,7 +2,10 @@ import { config } from '../config.js';
 import type { CreatedInvoice, DecodedInvoice, InvoiceStatus, PaymentsProvider } from './types.js';
 
 /**
- * Real provider. UNTESTED against a live node: verify during spikes S1 to S4.
+ * Real provider. Checked against a live Fiber node (v0.11.0-rc2, Dec 14 2026): the response shapes of
+ * new_invoice, get_invoice and parse_invoice, and the status names Open, Paid and Expired.
+ * Still UNTESTED against a live node: send_payment and get_payment (payouts), and the CCC transfer.
+ * All numbers in the Fiber JSON-RPC are hex strings, and the currency name is capitalised (Fibt).
  *  - Invoices: JSON-RPC to the platform-run Fiber node (new_invoice, get_invoice).
  *  - Starter credit: a plain CKB transfer from the treasury key, built with CCC.
  * The Fiber docs list different invoice state names in different places (Paid/Settled/Received/Accepted),
@@ -36,7 +39,7 @@ export class FiberPayments implements PaymentsProvider {
         amount: '0x' + input.amountShannons.toString(16),
         currency: config.fiberCurrency,
         description: input.description,
-        expiry: input.ttlSeconds,
+        expiry: '0x' + input.ttlSeconds.toString(16),
       },
     ]);
     const paymentHash = result.invoice?.data?.payment_hash;

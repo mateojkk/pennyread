@@ -25,7 +25,7 @@ export const config = {
   seedOnStart: env.SEED_ON_START !== 'false',
   fiberRpcUrl: env.FIBER_RPC_URL ?? 'http://127.0.0.1:8227',
   fiberRpcToken: env.FIBER_RPC_TOKEN ?? '',
-  fiberCurrency: env.FIBER_CURRENCY ?? 'fibt',
+  fiberCurrency: env.FIBER_CURRENCY ?? 'Fibt',
   treasuryPrivateKey: env.TREASURY_PRIVATE_KEY ?? '',
   minPayoutShannons: big(env.MIN_PAYOUT_SHANNONS, '100000000'),
   payoutMaxFeeShannons: big(env.PAYOUT_MAX_FEE_SHANNONS, '100000000'),
