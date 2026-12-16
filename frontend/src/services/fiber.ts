@@ -94,7 +94,7 @@ function sumSpendableChannels(channels: KeyWayChannel[]): bigint {
 async function waitForAccountFunds(rt: KeyWayRuntime, atLeast: bigint, maxMs: number): Promise<bigint> {
   const end = Date.now() + maxMs;
   let balance = rt.onChainBalance ?? 0n;
-  while (balance < atLeast && Date.now() < end) {
+  for (;;) {
     if (rt.refreshBalance) {
       try {
         balance = await rt.refreshBalance();
@@ -102,10 +102,9 @@ async function waitForAccountFunds(rt: KeyWayRuntime, atLeast: bigint, maxMs: nu
         // try again on the next round
       }
     }
-    if (balance >= atLeast) break;
+    if (balance >= atLeast || Date.now() >= end) return balance;
     await wait(3000);
   }
-  return balance;
 }
 
 /** Opens a balance from the account funds and waits until it can be spent. Returns false if it did not get ready. */
@@ -160,19 +159,46 @@ export const fiber = {
     return true;
   },
 
+  /** Simulated mode only: "Fund it yourself" adds 100 credits at once. */
+  addSimulatedCredit(email: string): void {
+    writeBalance(email, readBalance(email) + SIMULATED_TOP_UP_SHANNONS);
+  },
+
   /**
-   * Add credit. Simulated mode: adds 100 credits at once. Real mode: the user has claimed free test funds into
-   * their account; wait for them and open a spendable balance from them.
+   * Free credit for a new account (one claim per account). Says plainly what happened so the screen can too.
    */
-  async addCredit(email: string): Promise<{ added: boolean }> {
+  async claimFreeCredit(
+    email: string,
+    accountAddress: string,
+  ): Promise<{ status: 'added' | 'already' | 'busy' }> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new AppError('OFFLINE');
     }
-    const mode = await detectPaymentsMode();
-    if (mode === 'mock') {
-      writeBalance(email, readBalance(email) + SIMULATED_TOP_UP_SHANNONS);
-      return { added: true };
+    try {
+      const granted = await api.claimStarterCredit(accountAddress);
+      const mode = await detectPaymentsMode();
+      if (mode === 'mock') {
+        writeBalance(email, readBalance(email) + BigInt(granted.amountShannons));
+      } else {
+        await this.checkAccountFunds(email, 45_000);
+      }
+      return { status: 'added' };
+    } catch (err) {
+      if (isAppError(err) && err.code === 'ALREADY_GRANTED') return { status: 'already' };
+      if (isAppError(err) && (err.code === 'RATE_LIMITED' || err.code === 'CAP_REACHED')) {
+        return { status: 'busy' };
+      }
+      throw err;
     }
+  },
+
+  /**
+   * Real mode: looks for funds that arrived in the account and, when there are enough, opens a spendable
+   * balance from them. waitMs = 0 checks once. Returns added: false when nothing usable has arrived yet.
+   */
+  async checkAccountFunds(email: string, waitMs = 0): Promise<{ added: boolean }> {
+    const mode = await detectPaymentsMode();
+    if (mode === 'mock') return { added: false };
     const rt = getKeyWayRuntime();
     if (!rt?.authenticated) {
       throw new AppError('UNAUTHENTICATED', 401);
@@ -180,10 +206,9 @@ export const fiber = {
     if (rt.fiberStatus !== 'running') {
       await rt.startFiber();
     }
-    const funds = await waitForAccountFunds(rt, MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS, 25_000);
-    if (funds < MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS) {
-      return { added: false };
-    }
+    const need = MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS;
+    const funds = await waitForAccountFunds(rt, need, waitMs);
+    if (funds < need) return { added: false };
     return { added: await openBalanceFromFunds(email, rt, funds) };
   },
 
