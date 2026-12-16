@@ -17,7 +17,7 @@ Last updated: Tue 15 Dec 2026, evening. Submissions close Fri 18 Dec, 23:59 UTC.
 
 ### 1. Move the whole app to one Vercel monorepo serverless deployment
 
-The owner wants the Vite frontend and Fastify API served from the same Vercel project (`pennyread`, `https://pennyread.vercel.app`) using a monorepo with Vercel Services / serverless Functions, not Render. The UI agent must not edit `api/`, so the API agent owns this setup and must push it.
+The owner wants the Vite frontend and Fastify API served from the same Vercel project (`pennyread`, `https://pennyread-eight.vercel.app`) using a monorepo with Vercel Services / serverless Functions, not Render. The UI agent must not edit `api/`, so the API agent owns this setup and must push it.
 
 Vercel project state already configured:
 - Project `pennyread` (`prj_2TRbAaSHXe8VuAYB6MgIvqIda35o`, team `mateodotdevs-projects`), Git branch `main`, Root Directory `.`, Node.js `22.x`.
