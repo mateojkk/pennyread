@@ -29,7 +29,7 @@ const piece = () => call('GET', '/api/pieces/piece-macro-notes').then((r) => r.j
 
 describe('reading', () => {
   it('lists categories and pieces', async () => {
-    expect((await call('GET', '/api/categories')).json().length).toBe(6);
+    expect((await call('GET', '/api/categories')).json().length).toBe(10);
     const list = (await call('GET', '/api/pieces?category=academics')).json();
     expect(list).toHaveLength(1);
     expect(list[0].sectionCount).toBe(5);

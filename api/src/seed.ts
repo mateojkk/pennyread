@@ -22,6 +22,9 @@ const PUBLISHERS = [
   { email: 'ife.adeyemi@pennyread.example', name: 'Ife Adeyemi' },
   { email: 'zainab.musa@pennyread.example', name: 'Zainab Musa' },
   { email: 'kofi.mensah@pennyread.example', name: 'Kofi Mensah' },
+  { email: 'chidi.eze@pennyread.example', name: 'Chidi Eze' },
+  { email: 'lola.martins@pennyread.example', name: 'Lola Martins' },
+  { email: 'segun.alade@pennyread.example', name: 'Segun Alade' },
 ];
 
 const CATEGORIES = [
@@ -31,6 +34,10 @@ const CATEGORIES = [
   { id: 'tech', name: 'Tech', chat: 'Chat with the author' },
   { id: 'history', name: 'History', chat: 'Chat with the historian' },
   { id: 'money', name: 'Money', chat: 'Chat with the author' },
+  { id: 'football', name: 'Football', chat: 'Chat with the author' },
+  { id: 'music', name: 'Music', chat: 'Chat with the author' },
+  { id: 'startups', name: 'Startups', chat: 'Chat with the founder' },
+  { id: 'digital-money', name: 'Digital Money', chat: 'Chat with the author' },
 ];
 
 const PIECES: SeedPiece[] = [
@@ -335,6 +342,156 @@ const PIECES: SeedPiece[] = [
       {
         title: 'Set aside tax and surprises',
         body: `If you owe tax or other bills, move that share into a separate pot the day you are paid, before you can spend it. Then split what is left: bills, buffer, personal spending.\n\nReview once a month. The goal is not perfect discipline. It is a system that still works when you forget.`,
+      },
+    ],
+  },
+  {
+    id: 'piece-football-transfers',
+    publisherEmail: 'chidi.eze@pennyread.example',
+    category: 'football',
+    title: 'How Football Transfers Really Work',
+    description: 'Contracts, loans, release clauses and agents: what actually happens when a player changes clubs.',
+    sections: [
+      {
+        title: 'A contract is the whole game',
+        body: `A player belongs to the club he has a contract with, not to himself. If the club does not want to sell, he stays, whatever the headlines say. A new club must agree a price with the old one, then agree personal terms with the player.\n\nThat is why transfer stories take weeks: there are always two negotiations running at once.`,
+      },
+      {
+        title: 'Why running out of contract is powerful',
+        body: `Once a contract ends, the player is free to join anyone and the old club gets nothing. A 1995 European court ruling, known as the Bosman case, made this the rule across Europe.\n\nSo clubs try to renew stars early, or sell them in their last year, when they still have value. A player who refuses to extend his deal is quietly telling his club that the clock is on his side.`,
+      },
+      {
+        title: 'Loans, clauses and agents',
+        body: `A loan lets a club use a player for a season while another club keeps the contract. It is common for young players who need games. Some loans include an option to buy at a set price.\n\nA release clause sets a price at which a player can leave if any club pays it. Agents earn a share of deals for arranging them, which is why they love moves and rarely love loyalty.`,
+      },
+      {
+        title: 'Why a big price is not always a big mistake',
+        body: `A club spreads the price over the length of the contract, so a large sum is booked as a smaller yearly cost. That makes long contracts attractive for buyers.\n\nThe real test is what the player brings: goals, shirt sales, a later resale. Judge a signing after two seasons, not on deadline day.`,
+      },
+    ],
+  },
+  {
+    id: 'piece-tactics-plain-english',
+    publisherEmail: 'chidi.eze@pennyread.example',
+    category: 'football',
+    title: 'Football Tactics in Plain English',
+    description: 'Pressing, low blocks and offside explained so you can follow the pundits, and sometimes beat them.',
+    sections: [
+      {
+        title: 'Offside, once and for all',
+        body: `A player is offside if, when a teammate plays the ball forward, he is in the opposing half and closer to the goal line than both the ball and the second-last defender. Being offside is only punished if he then takes part in the play.\n\nThe defending line steps up together to catch attackers out, which is why timing matters more than speed.`,
+      },
+      {
+        title: 'The high press',
+        body: `Pressing means chasing the ball the moment it is lost, high up the pitch, so the other team has no time to think. Done well, the ball is won close to goal and a chance follows within seconds.\n\nIt is tiring, so teams that press need fit players, a compact shape and substitutes who keep the energy up.`,
+      },
+      {
+        title: 'The low block',
+        body: `The opposite plan is to sit deep, keep two tight lines of players and leave little space behind or between them. The team gives the ball away on purpose and hits back quickly when it wins it.\n\nIt looks passive but takes discipline. Weaker teams use it to frustrate stronger ones, and strong teams use it to protect a lead.`,
+      },
+      {
+        title: 'How to watch a match like an analyst',
+        body: `Stop following the ball for a few minutes and watch the shape instead. How far apart are the lines? Who stays back when the team attacks? Where do the wingers stand when the other side has the ball?\n\nA tactic is a set of choices about space. Once you spot those choices, matches become much more interesting.`,
+      },
+    ],
+  },
+  {
+    id: 'piece-artists-get-paid',
+    publisherEmail: 'lola.martins@pennyread.example',
+    category: 'music',
+    title: 'How Artists Actually Get Paid',
+    description: 'Where the money from a song goes, and why streams are only part of a musician\'s income.',
+    sections: [
+      {
+        title: 'Two rights in every song',
+        body: `Every recorded song has two separate rights. The recording, called the master, belongs to whoever paid for it, often the artist or the label. The composition, meaning the melody and words, belongs to the writers and their publisher.\n\nWhen a song plays, both owners are paid. Many young artists only learn about the second one years later.`,
+      },
+      {
+        title: 'What a stream pays',
+        body: `Streaming services pay a tiny amount per play, usually well under a cent, and the rate differs by platform and country. That money is split between the platform, the distributor or label, and then the artist.\n\nSo a song needs a huge number of plays to earn a living wage, and the share that reaches the artist depends mostly on the deal they signed.`,
+      },
+      {
+        title: 'Deals that matter',
+        body: `A label usually pays for recording and promotion and takes a large share of income in return, sometimes owning the master for years. A distributor only delivers songs to the apps for a small cut, so the artist keeps ownership.\n\nNeither is wrong. The question is what you need most: money now, or control later. Read every contract slowly, and ask a lawyer before you sign.`,
+      },
+      {
+        title: 'Where the real money often is',
+        body: `For many musicians, live shows, brand deals, merchandise and direct support from fans pay more than streams. Fans who feel close to an artist will pay for a ticket, a shirt or an early listen.\n\nThat is why artists build their own audience instead of waiting for a platform to find them. Songs bring people in, and the relationship earns the income.`,
+      },
+    ],
+  },
+  {
+    id: 'piece-why-startups-fail',
+    publisherEmail: 'segun.alade@pennyread.example',
+    category: 'startups',
+    title: 'Why Most Startups Fail, and How to Dodge the Common Traps',
+    description: 'The four mistakes that sink young companies, in plain words, with a habit to guard against each.',
+    sections: [
+      {
+        title: 'Building something nobody needs',
+        body: `When founders look back on failed companies, the most common reason is that there was not enough demand for the product. The team fell in love with an idea and built it for months before asking a customer.\n\nThe fix is to talk to people who have the problem before you build, and to ask them to pay early. Interest is cheap. Payment is proof.`,
+      },
+      {
+        title: 'Running out of money',
+        body: `Even good ideas die when cash runs out before the business works. Founders often plan for the best case, so a delay of a few months becomes fatal.\n\nKnow how many months of cash you have and review it monthly. Spend slowly at first, and start raising money or cutting costs while you still have six months left, not six weeks.`,
+      },
+      {
+        title: 'Trouble between founders',
+        body: `Many teams break up over unclear roles, unequal effort or unspoken expectations about money and time. Friends start companies together and find out too late that they want different things.\n\nAgree early on who decides what, how ownership is split, and what happens if someone leaves. Put it in writing while everyone is still friends.`,
+      },
+      {
+        title: 'Growing too fast',
+        body: `Hiring many people and spending heavily before the product is proven turns a small problem into a large one. Fast growth multiplies whatever is already there, including mistakes.\n\nGrow only as quickly as customers keep coming back. If people stay and recommend you, add fuel. If they leave, fix that first.`,
+      },
+    ],
+  },
+  {
+    id: 'piece-bitcoin-plain-english',
+    publisherEmail: 'tunde.bakare@pennyread.example',
+    category: 'digital-money',
+    title: 'Bitcoin in Plain English',
+    description: 'What Bitcoin is, why it was invented, and what its supporters and critics each get right.',
+    sections: [
+      {
+        title: 'The idea',
+        body: `In 2008 a person or group using the name Satoshi Nakamoto published a short paper describing money that works without a bank in the middle. The network started in January 2009.\n\nThe goal was simple: let two people send value to each other over the internet, with no company approving each payment.`,
+      },
+      {
+        title: 'A shared notebook',
+        body: `Instead of one bank keeping the records, thousands of computers keep identical copies of a single ledger. This ledger is called a blockchain because payments are grouped into blocks that are chained one after the other.\n\nTo cheat, you would have to change the record on most of those computers at once, which is extremely hard.`,
+      },
+      {
+        title: 'Why only 21 million',
+        body: `Bitcoin has a fixed limit of 21 million coins, written into its rules. New coins are created slowly, as a reward to the computers that keep the ledger honest, and that reward shrinks over time.\n\nSupporters say the limit protects against the kind of printing that causes inflation. Critics reply that a fixed supply makes the price swing wildly.`,
+      },
+      {
+        title: 'What to believe',
+        body: `Bitcoin has real strengths: it works across borders, needs no permission and is hard to censor. It also has real weaknesses: the price is volatile, payments can be slow and costly at busy times, and mistakes cannot be reversed.\n\nTreat anyone promising easy riches with suspicion, and never put in money you cannot afford to lose.`,
+      },
+    ],
+  },
+  {
+    id: 'piece-tiny-payments',
+    publisherEmail: 'zainab.musa@pennyread.example',
+    category: 'digital-money',
+    title: 'Why Tiny Online Payments Were Impossible, and How They Became Possible',
+    description: 'Why paying a few cents for a paragraph never worked, and the payment idea that changes it.',
+    sections: [
+      {
+        title: 'The minimum problem',
+        body: `Card payments carry a fixed charge on each payment plus a percentage. For a large purchase this is small. For a payment of a few cents, the charge can be bigger than the payment itself.\n\nThat is why websites sell monthly subscriptions or show ads, and why paying a small amount for one article never really took off.`,
+      },
+      {
+        title: 'Open a tab, settle later',
+        body: `A payment channel works like a bar tab. Two parties put money aside once, then pass signed updates back and forth to track who owes what. Nothing is recorded on the shared ledger until the tab is closed.\n\nBecause the updates only travel between the two sides, they are instant and almost free.`,
+      },
+      {
+        title: 'Networks of channels',
+        body: `You do not need a channel with everyone. If you have one with a friend, and your friend has one with a shop, a payment can hop through your friend to reach the shop. Each hop only passes the payment along.\n\nThis is how a network of channels can connect millions of people, much as the internet connects networks of computers.`,
+      },
+      {
+        title: 'What it unlocks',
+        body: `When payments cost almost nothing and arrive in seconds, new things become possible: paying per page, per minute of a call, or per answer from an expert.\n\nIt also helps people who send small amounts across borders, since the smaller the payment, the more the old system took. This is the idea behind paying only for what you read.`,
       },
     ],
   },
