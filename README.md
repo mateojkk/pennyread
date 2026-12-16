@@ -6,7 +6,7 @@
 
 Micropayments on [Fiber Network](https://github.com/nervosnetwork/fiber) (CKB), wrapped in an app where nobody has to know what a blockchain is.
 
-[**Open the live app**](https://pennyread-eight.vercel.app) · [Technical breakdown](docs/TECHNICAL_BREAKDOWN.md) · [How it works](#how-it-works) · [What is real](#what-is-real-and-what-is-simulated)
+[**Open the live app**](https://usepennyread.vercel.app) · [Technical breakdown](docs/TECHNICAL_BREAKDOWN.md) · [How it works](#how-it-works) · [What is real](#what-is-real-and-what-is-simulated)
 
 Built for the *Show Me the Use Case: Fiber Network Product Hackathon*. Testnet only.
 
