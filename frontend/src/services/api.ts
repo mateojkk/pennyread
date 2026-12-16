@@ -22,7 +22,17 @@ import type {
 import { auth } from './auth';
 import { AppError } from './errors';
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
+const HOSTED_API = 'https://pennyread-api-y2xr.onrender.com';
+
+function resolveApiBase(): string {
+  const configured = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+  if (host === 'localhost' || host === '127.0.0.1') return '';
+  return HOSTED_API;
+}
+
+const API_BASE = resolveApiBase();
 
 function mapBackendCode(status: number, rawCode?: string): AppErrorCode {
   if (rawCode === 'PAYMENT_REQUIRED' || status === 402) return 'PAYMENT_REQUIRED';
