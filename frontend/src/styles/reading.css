@@ -1,0 +1,123 @@
+/* Reading page: space between sections, the blurred continue teaser and the sections dropdown. */
+
+.reading-wrap .section-block {
+  margin-bottom: 44px;
+}
+
+.reading-wrap .locked-card {
+  margin-bottom: 20px;
+}
+
+.teaser {
+  position: relative;
+  margin: 0 0 48px;
+}
+
+.teaser-fade {
+  position: relative;
+  max-height: 9.5em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 20%, transparent 100%);
+}
+
+.teaser-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.7;
+  color: var(--ink);
+  filter: blur(6px);
+  user-select: none;
+  pointer-events: none;
+}
+
+.teaser-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: -6px;
+}
+
+.teaser-note {
+  font-size: 13px;
+}
+
+.toc {
+  margin: 0 0 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.toc-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  list-style: none;
+}
+
+.toc-summary::-webkit-details-marker {
+  display: none;
+}
+
+.toc-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-muted);
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.toc-chevron {
+  transition: transform 0.2s ease;
+}
+
+.toc[open] .toc-chevron {
+  transform: rotate(180deg);
+}
+
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 8px;
+}
+
+.toc-item {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toc-item:hover {
+  background: var(--surface-muted);
+}
+
+.toc-num {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.toc-state {
+  color: var(--ink-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}

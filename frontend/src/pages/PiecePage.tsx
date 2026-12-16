@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   Lock,
   MessageSquare,
@@ -18,6 +19,11 @@ import { formatLongDate, formatShannonsAsCredits } from '../utils/credits';
 import { renderArticleBody } from '../utils/articleFormat';
 import { authorPath } from '../utils/identity';
 import { UserAvatar } from '../components/UserAvatar';
+import '../styles/reading.css';
+
+// Stand-in text for the blurred preview of a locked section. The real text never leaves the server before payment.
+const TEASER_TEXT =
+  'Keep reading to see what comes next in this section. The rest of the text opens with one tap, and you only pay for the parts you choose to read. Pick up right where you left off and carry on to the end of the piece whenever you are ready.';
 
 export function PiecePage() {
   const { id } = useParams<{ id: string }>();
@@ -35,6 +41,7 @@ export function PiecePage() {
   const [proof, setProof] = useState<PieceProof | null>(null);
   const [proofOpen, setProofOpen] = useState(false);
   const proofContainerRef = useRef<HTMLDivElement | null>(null);
+  const tocRef = useRef<HTMLDetailsElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -162,6 +169,11 @@ export function PiecePage() {
     requireReadyAccount(() => {
       openChatStart(piece);
     });
+  }
+
+  function jumpToSection(sectionId: string) {
+    if (tocRef.current) tocRef.current.open = false;
+    document.getElementById(`sec-${sectionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   if (!isOnline && !piece) {
@@ -320,6 +332,31 @@ export function PiecePage() {
           </div>
         </header>
 
+        {piece.sections.length > 1 && (
+          <details className="toc" ref={tocRef}>
+            <summary className="toc-summary">
+              <span>Sections</span>
+              <span className="toc-summary-right">
+                {piece.sections.filter((s) => s.unlocked).length} of {piece.sections.length} open
+                <ChevronDown size={16} className="toc-chevron" aria-hidden="true" />
+              </span>
+            </summary>
+            <ol className="toc-list">
+              {piece.sections.map((s, i) => (
+                <li key={s.id}>
+                  <button type="button" className="toc-item" onClick={() => jumpToSection(s.id)}>
+                    <span className="toc-num tabular">{i + 1}</span>
+                    <span>{s.title}</span>
+                    <span className="toc-state tabular">
+                      {s.isFree ? 'Free' : s.unlocked ? 'Unlocked' : formatShannonsAsCredits(s.priceShannons)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+
         {piece.sections.length === 0 ? (
           <EmptyState
             title="No sections yet"
@@ -333,6 +370,7 @@ export function PiecePage() {
                 return (
                   <section
                     key={section.id}
+                    id={`sec-${section.id}`}
                     className={`section-block${isFresh ? ' just-unlocked' : ''}`}
                     aria-labelledby={`sec-heading-${section.id}`}
                   >
@@ -370,8 +408,47 @@ export function PiecePage() {
               const errForSection =
                 unlockError && unlockError.sectionId === section.id ? unlockError.message : null;
 
+              if (isNext) {
+                return (
+                  <div key={section.id} id={`sec-${section.id}`} className="teaser">
+                    <div className="section-kicker">
+                      <Lock size={12} aria-hidden="true" />
+                      <span>Section {idx + 1}</span>
+                    </div>
+                    <h2 className="section-heading">{section.title}</h2>
+                    <div className="teaser-fade" aria-hidden="true">
+                      <p className="teaser-text">{TEASER_TEXT}</p>
+                    </div>
+                    <div className="teaser-cta">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-lg"
+                        disabled={unlockingId !== null}
+                        onClick={() => handleUnlockTap(section)}
+                      >
+                        {isUnlocking ? 'Unlocking…' : `Continue · ${priceLabel}`}
+                      </button>
+                      <span className="quiet teaser-note">One tap. Pay only for what you read.</span>
+                    </div>
+                    {errForSection && (
+                      <div className="inline-error-bar" role="alert">
+                        <span>{errForSection}</span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          onClick={() => handleUnlockTap(section)}
+                        >
+                          <RefreshCw size={13} aria-hidden="true" />
+                          Try again
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
               return (
-                <div key={section.id}>
+                <div key={section.id} id={`sec-${section.id}`}>
                   <div className={`locked-card${isNext ? ' next-up' : ''}`}>
                     <div className="locked-card-info">
                       <div className="section-kicker" style={{ marginBottom: 2 }}>
