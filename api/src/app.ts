@@ -8,6 +8,7 @@ import { nowIso, uid, type DB, type UserRow } from './db.js';
 import { ApiError } from './errors.js';
 import { optionalUser, requireUser, userFromEmail } from './auth.js';
 import { createChatEngine, Hub, type ChatRow } from './chat.js';
+import { createAiAuthor } from './aiAuthor.js';
 import { MockPayments } from './payments/mock.js';
 import type { PaymentsProvider } from './payments/types.js';
 
@@ -64,6 +65,8 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
 
   const hub = new Hub();
   const engine = createChatEngine({ db, payments, hub, cfg });
+  const ai = createAiAuthor({ db, hub, engine });
+  ai.start();
 
   app.setErrorHandler((err: any, _req, reply) => {
     if (err instanceof ApiError) {
@@ -85,6 +88,7 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
 
   // ---------- helpers ----------
   const publisherOnline = (publisherId: string): boolean => {
+    if (ai.isAiAuthor(publisherId)) return true;
     const cutoff = Date.now() - PRESENCE_WINDOW_MS;
     const u = db.prepare('SELECT last_seen_at FROM users WHERE id = ?').get(publisherId) as { last_seen_at: string | null } | undefined;
     if (u?.last_seen_at && Date.parse(u.last_seen_at) > cutoff) return true;
@@ -494,6 +498,7 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
           db.prepare('INSERT INTO chat_messages (id, chat_id, sender_id, role, text, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(uid(), chatId, user.id, role, text, at);
           if (role === 'publisher') engine.heartbeat(chatId);
           hub.emit(chatId, { type: 'message', from: role, text, at });
+          if (role === 'reader') void ai.onReaderMessage(chatId);
         }
       });
       socket.on('close', leave);
@@ -526,6 +531,9 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
     });
   }
 
-  app.addHook('onClose', async () => engine.stop());
+  app.addHook('onClose', async () => {
+    engine.stop();
+    ai.stop();
+  });
   return { app, engine, hub };
 }

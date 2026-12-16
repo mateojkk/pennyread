@@ -29,6 +29,10 @@ export interface KeyWayRuntime {
     expiry?: `0x${string}`;
   }) => Promise<{ invoice_address: string }>;
   closeChannel?: (channelId: `0x${string}`) => Promise<void>;
+  openChannel?: (
+    options?: { fundingAmount?: bigint; peer?: string },
+    onProgress?: (stage: string) => void,
+  ) => Promise<unknown>;
 }
 
 let runtime: KeyWayRuntime | null = null;

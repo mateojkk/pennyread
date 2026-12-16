@@ -2,11 +2,17 @@ import type { KeyWayChannel } from '@ckb-keyway/react';
 import type { AuthSession, SetupStage } from '../types/models';
 import { api } from './api';
 import { AppError, isAppError } from './errors';
-import { getKeyWayRuntime } from './keywayBridge';
+import { getKeyWayRuntime, type KeyWayRuntime } from './keywayBridge';
 
 const BALANCE_PREFIX = 'pennyread.balance.v1:';
 const READY_PREFIX = 'pennyread.ready.v1:';
 const FALLBACK_STARTER_SHANNONS = '50000000000';
+
+// Add credit: simulated mode adds 100 credits; real mode opens a balance from the funds the user claimed.
+const SIMULATED_TOP_UP_SHANNONS = 10_000_000_000n;
+const MIN_OPEN_SHANNONS = 20_000_000_000n; // smallest balance worth opening: 200 credits
+const MAX_OPEN_SHANNONS = 100_000_000_000n; // open at most 1,000 credits at a time
+const KEEP_BACK_SHANNONS = 10_000_000_000n; // left in the account for network costs
 
 type PaymentsMode = 'mock' | 'fiber';
 let paymentsMode: PaymentsMode | null = null;
@@ -84,6 +90,43 @@ function sumSpendableChannels(channels: KeyWayChannel[]): bigint {
     .reduce((acc, ch) => acc + ch.canSend, 0n);
 }
 
+/** Waits for funds to show up in the account (a claim or starter credit takes a few seconds to land). */
+async function waitForAccountFunds(rt: KeyWayRuntime, atLeast: bigint, maxMs: number): Promise<bigint> {
+  const end = Date.now() + maxMs;
+  let balance = rt.onChainBalance ?? 0n;
+  while (balance < atLeast && Date.now() < end) {
+    if (rt.refreshBalance) {
+      try {
+        balance = await rt.refreshBalance();
+      } catch {
+        // try again on the next round
+      }
+    }
+    if (balance >= atLeast) break;
+    await wait(3000);
+  }
+  return balance;
+}
+
+/** Opens a balance from the account funds and waits until it can be spent. Returns false if it did not get ready. */
+async function openBalanceFromFunds(email: string, rt: KeyWayRuntime, funds: bigint): Promise<boolean> {
+  if (!rt.openChannel) return false;
+  const amount = funds - KEEP_BACK_SHANNONS;
+  if (amount < MIN_OPEN_SHANNONS) return false;
+  await rt.openChannel({ fundingAmount: amount > MAX_OPEN_SHANNONS ? MAX_OPEN_SHANNONS : amount });
+  const end = Date.now() + 4 * 60_000;
+  while (Date.now() < end) {
+    const channels = await rt.refreshChannels().catch(() => rt.channels);
+    const spendable = sumSpendableChannels(channels);
+    if (spendable > 0n) {
+      writeBalance(email, spendable);
+      return true;
+    }
+    await wait(4000);
+  }
+  return false;
+}
+
 function mapKeyWayErrorCode(code?: string): AppError {
   switch (code) {
     case 'NO_ROUTE':
@@ -114,7 +157,34 @@ export const fiber = {
   },
 
   canTopUp(): boolean {
-    return false;
+    return true;
+  },
+
+  /**
+   * Add credit. Simulated mode: adds 100 credits at once. Real mode: the user has claimed free test funds into
+   * their account; wait for them and open a spendable balance from them.
+   */
+  async addCredit(email: string): Promise<{ added: boolean }> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new AppError('OFFLINE');
+    }
+    const mode = await detectPaymentsMode();
+    if (mode === 'mock') {
+      writeBalance(email, readBalance(email) + SIMULATED_TOP_UP_SHANNONS);
+      return { added: true };
+    }
+    const rt = getKeyWayRuntime();
+    if (!rt?.authenticated) {
+      throw new AppError('UNAUTHENTICATED', 401);
+    }
+    if (rt.fiberStatus !== 'running') {
+      await rt.startFiber();
+    }
+    const funds = await waitForAccountFunds(rt, MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS, 25_000);
+    if (funds < MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS) {
+      return { added: false };
+    }
+    return { added: await openBalanceFromFunds(email, rt, funds) };
   },
 
   /**
@@ -188,6 +258,11 @@ export const fiber = {
         }
         const channels = await rt.refreshChannels();
         this.syncExternalBalance(session.email, channels, rt.onChainBalance);
+        if (sumSpendableChannels(channels) === 0n) {
+          // Turn the starter funds into a balance that can be spent (about a minute).
+          const funds = await waitForAccountFunds(rt, MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS, 45_000);
+          await openBalanceFromFunds(session.email, rt, funds);
+        }
       } catch {
         // Keep local setup resilient if hosted node is still warming up
       }

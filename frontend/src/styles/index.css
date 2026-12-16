@@ -1838,9 +1838,8 @@ button:focus {
 .piece-feed {
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border-radius: var(--radius-panel);
-  overflow: hidden;
+  gap: 14px;
+  padding-bottom: 64px;
 }
 
 .piece-row {
@@ -1848,13 +1847,10 @@ button:focus {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 20px;
-  padding: 20px 24px;
-  background: transparent;
+  padding: 22px 24px;
+  background: var(--surface);
+  border-radius: var(--radius-panel);
   transition: background 0.22s ease;
-}
-
-.piece-row + .piece-row {
-  border-top: 1px solid var(--surface-muted);
 }
 
 .piece-row:hover {

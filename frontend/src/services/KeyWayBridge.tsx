@@ -38,6 +38,7 @@ export function KeyWayBridge() {
       payInvoice: kwFiber.payInvoice,
       createInvoice: kwFiber.createInvoice,
       closeChannel: kwFiber.closeChannel,
+      openChannel: kwFiber.openChannel,
     });
 
     if (kw.authenticated && kw.user?.id) {
@@ -77,6 +78,7 @@ export function KeyWayBridge() {
     kwFiber.payInvoice,
     kwFiber.createInvoice,
     kwFiber.closeChannel,
+    kwFiber.openChannel,
   ]);
 
   return null;
