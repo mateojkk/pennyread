@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { setKeyWayRuntime } from './keywayBridge';
 import { auth } from './auth';
 import { fiber } from './fiber';
+import { hydrateProfile } from '../utils/identity';
 
 /**
  * Mounted once inside KeyWayProvider to feed live SDK state into the thin auth and fiber modules
@@ -72,6 +73,7 @@ export function KeyWayBridge() {
         fiber.syncExternalBalance(synced.email, kwFiber.channels, wallet.balance);
         if (!prevAuthRef.current) {
           handleSignedIn(synced);
+        void hydrateProfile(synced.email);
         }
       }
       prevAuthRef.current = true;
