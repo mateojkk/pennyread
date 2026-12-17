@@ -507,6 +507,33 @@ export async function buildApp({ db, payments, cfg = defaultConfig }: AppDeps) {
     }
   });
 
+  // ---------- profile ----------
+  const profileOf = (u: ReturnType<typeof requireUser>) => ({ id: u.id, email: u.email, displayName: u.display_name, username: u.username ?? null, bio: u.bio ?? '' });
+  const RESERVED_USERNAMES = new Set(['admin', 'api', 'me', 'pennyread', 'profile', 'settings', 'support', 'login', 'signup']);
+  const profileBody = z.object({ username: z.string().trim().min(1).max(30).nullable().optional(), displayName: z.string().trim().min(1).max(80).optional(), bio: z.string().max(500).optional() }).strict();
+  app.get('/api/me/profile', async (req) => profileOf(requireUser(db, req)));
+  app.patch('/api/me/profile', async (req) => {
+    const user = requireUser(db, req);
+    const body = profileBody.parse(req.body ?? {});
+    let username: string | null = user.username ?? null;
+    if (body.username !== undefined) {
+      if (body.username === null) { username = null; } else {
+        username = body.username.toLowerCase();
+        if (!/^[a-z][a-z0-9_]{2,19}$/.test(username) || RESERVED_USERNAMES.has(username)) throw new ApiError(400, 'INVALID_USERNAME', 'Username must be 3-20 characters: lowercase letters, numbers or underscores, starting with a letter.');
+        const taken = db.prepare('SELECT id FROM users WHERE username = ? AND id <> ?').get(username, user.id);
+        if (taken) throw new ApiError(409, 'USERNAME_TAKEN', 'That username is already taken.');
+      }
+    }
+    try {
+      db.prepare('UPDATE users SET username = ?, display_name = ?, bio = ? WHERE id = ?').run(username, body.displayName ?? user.display_name, body.bio ?? user.bio ?? '', user.id);
+    } catch (err) {
+      if (String(err).includes('UNIQUE')) throw new ApiError(409, 'USERNAME_TAKEN', 'That username is already taken.');
+      throw err;
+    }
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as typeof user;
+    return profileOf(updated);
+  });
+
   // ---------- receipts ----------
   app.get('/api/me/receipts', async (req) => {
     const user = requireUser(db, req);
