@@ -1,7 +1,3 @@
-> **For mateojkk, from Shay — backend / Render wiring**
->
-> I am the one doing the Render wiring and everything backend, so I will set the Render env vars and verify `/healthz` reports `"payments":"fiber"`. What I need from you today is the current tunnel RPC details from your machine, sent to me securely — do not commit them: the current tunnel URL (`FIBER_RPC_URL`), the RPC token (`FIBER_RPC_TOKEN`) and the treasury key (`TREASURY_PRIVATE_KEY`). You can get them on the node machine with the commands under "Wire Render to the local node" below. Please also keep the node and tunnel alive through the submission period, and tell me if the tunnel URL changes. Once I have those values I will put them in Render's env settings (not in a committed `.env` file), redeploy and check it. Delete this note once that is done.
-
 # Agent instructions
 
 This repo has two parts. Stay inside your own folder.
