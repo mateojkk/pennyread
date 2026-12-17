@@ -6,6 +6,10 @@ const big = (v: string | undefined, d: string) => BigInt(v === undefined || v ==
 export const config = {
   port: num(env.PORT, 8787),
   dbPath: env.DB_PATH ?? './data/pennyread.db',
+  // Turso (libSQL) embedded replica: when TURSO_DATABASE_URL is set, db.ts
+  // opens dbPath as a local replica synced with this primary. Empty = local only.
+  tursoDatabaseUrl: env.TURSO_DATABASE_URL ?? '',
+  tursoAuthToken: env.TURSO_AUTH_TOKEN ?? '',
   allowedOrigins: (env.ALLOWED_ORIGINS ?? 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim())
