@@ -57,9 +57,9 @@ Starter credit transaction: https://pudge.explorer.nervos.org/transaction/0xc969
 - Proof-of-publication cells.
 
 **Simulated or limited in the hosted site:**
-- The hosted site at the submission link runs with simulated payments, because a free host cannot keep a Fiber node and its channel state. The recorded demo video shows the real node and real payments, and the same code runs in both modes (one setting switches it).
+- The hosted site at the submission link runs with simulated payments, because a free host cannot keep a Fiber node and its channel state. The recorded demo video was captured on this hosted, simulated build, so it shows the product flow, not live network payments. The real-network evidence is the measurements and explorer transactions in this document, and the same code runs in both modes (one setting switches it).
 - Starter credit comes from a testnet treasury, not a card or mobile-money top-up. Testnet CKB has no value.
-- The author or tutor in the demo chat is played by a teammate.
+- The authors in the demo are invented accounts. Their chat replies are automated: scripted answers built only from sections the reader has already opened, and the first reply is labelled as automated.
 - Per-minute chat billing is implemented and tested against the simulated payment provider. It has not yet been run against real Fiber payments.
 - Sign-in identity: the API identifies a reader by the email that KeyWay verified, passed in a request header. This is demo-grade. A production version must verify the KeyWay session on the server.
 - KeyWay and Fiber v0.11.0-rc2 are experimental and unaudited.
