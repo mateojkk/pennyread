@@ -56,8 +56,8 @@ Starter credit transaction: https://pudge.explorer.nervos.org/transaction/0xc969
 - Starter credit sent from the treasury as an on-chain transfer.
 - Proof-of-publication cells.
 
-**Simulated or limited in the hosted site:**
-- The hosted site at the submission link runs with simulated payments, because a free host cannot keep a Fiber node and its channel state. The recorded demo video was captured on this hosted, simulated build, so it shows the product flow, not live network payments. The real-network evidence is the measurements and explorer transactions in this document, and the same code runs in both modes (one setting switches it).
+**Limited in the hosted site:**
+- The hosted site at the submission link runs live Fiber payments (`PAYMENTS_PROVIDER=fiber`): the API on Render is wired over a secure tunnel to our own Fiber node, hosted by a team member for the submission period. `GET https://pennyread-api-y2xr.onrender.com/healthz` returns `{"ok":true,"payments":"fiber"}`. Verified live on 17 December 2026: invoice creation and invoice-status checks through the hosted API to the node, and starter credit landing for a new reader (500 credits). Not yet verified on the hosted build: a paid unlock settling end to end — payment currently fails route-not-found pending inbound liquidity on the node's channel. The free API host sleeps when idle (first request up to a minute), and if the node/tunnel restarts the tunnel address changes and the API must be repointed.
 - Starter credit comes from a testnet treasury, not a card or mobile-money top-up. Testnet CKB has no value.
 - The authors in the demo are invented accounts. Their chat replies are automated: scripted answers built only from sections the reader has already opened, and the first reply is labelled as automated.
 - Per-minute chat billing is implemented and tested against the simulated payment provider. It has not yet been run against real Fiber payments.
