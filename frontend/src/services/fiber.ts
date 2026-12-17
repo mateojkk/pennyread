@@ -116,9 +116,9 @@ async function openBalanceFromFunds(email: string, rt: KeyWayRuntime, funds: big
   const end = Date.now() + 4 * 60_000;
   while (Date.now() < end) {
     const channels = await rt.refreshChannels().catch(() => rt.channels);
-    const spendable = sumSpendableChannels(channels);
-    if (spendable > 0n) {
-      writeBalance(email, spendable);
+    const remaining = sumSpendableChannels(channels);
+    if (remaining > 0n) {
+      writeBalance(email, remaining);
       return true;
     }
     await wait(4000);
@@ -276,26 +276,41 @@ export const fiber = {
 
     onStage('preparing_balance');
     const rt = getKeyWayRuntime();
+    let spendable = 0n;
     if (rt?.authenticated) {
-      try {
-        if (rt.fiberStatus !== 'running') {
-          await rt.startFiber();
+      // Channel opening can time out on the hosted node; retry instead of
+      // marking the account ready with a balance that cannot be spent.
+      for (let attempt = 0; attempt < 3 && spendable === 0n; attempt += 1) {
+        try {
+          if (rt.fiberStatus !== 'running') {
+            await rt.startFiber();
+          }
+          const channels = await rt.refreshChannels();
+          this.syncExternalBalance(session.email, channels, rt.onChainBalance);
+          spendable = sumSpendableChannels(channels);
+          if (spendable === 0n) {
+            // Turn the starter funds into a balance that can be spent (about a minute).
+            const funds = await waitForAccountFunds(rt, MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS, 45_000);
+            if (await openBalanceFromFunds(session.email, rt, funds)) {
+              spendable = sumSpendableChannels(await rt.refreshChannels().catch(() => rt.channels));
+            }
+          }
+        } catch {
+          // Hosted node may still be warming up; next attempt retries.
         }
-        const channels = await rt.refreshChannels();
-        this.syncExternalBalance(session.email, channels, rt.onChainBalance);
-        if (sumSpendableChannels(channels) === 0n) {
-          // Turn the starter funds into a balance that can be spent (about a minute).
-          const funds = await waitForAccountFunds(rt, MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS, 45_000);
-          await openBalanceFromFunds(session.email, rt, funds);
-        }
-      } catch {
-        // Keep local setup resilient if hosted node is still warming up
+        if (spendable === 0n && attempt < 2) await wait(5_000);
       }
     } else {
       await wait(550);
     }
 
-    localStorage.setItem(keyForReady(session.email), '1');
+    if (spendable > 0n) {
+      localStorage.setItem(keyForReady(session.email), '1');
+    } else {
+      // Not ready yet: leave the flag unset so setup runs again next visit,
+      // and pay() prepares the balance before attempting payment.
+      localStorage.removeItem(keyForReady(session.email));
+    }
     onStage('ready');
     return readBalance(session.email).toString();
   },
@@ -344,6 +359,21 @@ export const fiber = {
       await rt.startFiber();
     }
 
+    // Credits on the account are not spendable until a balance is prepared.
+    // Prepare it here instead of failing with a misleading route error.
+    let spendable = sumSpendableChannels(await rt.refreshChannels().catch(() => rt.channels));
+    if (spendable < cost) {
+      await this.checkAccountFunds(email, 45_000).catch(() => ({ added: false }));
+      spendable = sumSpendableChannels(await rt.refreshChannels().catch(() => rt.channels));
+    }
+    if (spendable < cost) {
+      throw new AppError(
+        'PAYMENT_FAILED',
+        502,
+        'Your balance is still being prepared. Try again in a moment.',
+      );
+    }
+
     if (rt.estimatePayment) {
       const estimate = await rt.estimatePayment({ invoice: paymentRequest });
       if (!estimate.routable) {
@@ -359,9 +389,9 @@ export const fiber = {
     }
 
     const channels = await rt.refreshChannels().catch(() => rt.channels);
-    const spendable = sumSpendableChannels(channels);
-    if (spendable > 0n) {
-      writeBalance(email, spendable);
+    const remaining = sumSpendableChannels(channels);
+    if (remaining > 0n) {
+      writeBalance(email, remaining);
     } else {
       writeBalance(email, readBalance(email) - cost);
     }
