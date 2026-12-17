@@ -1,4 +1,5 @@
-import Database from 'better-sqlite3';
+import Database from 'libsql';
+import { config } from './config.js';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +10,7 @@ export const nowIso = () => new Date().toISOString();
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
+  id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, username TEXT, bio TEXT NOT NULL DEFAULT '',
   ckb_address TEXT, starter_granted_at TEXT, starter_tx TEXT, last_seen_at TEXT, created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, chat_label TEXT NOT NULL);
@@ -65,14 +66,26 @@ CREATE TABLE IF NOT EXISTS receipts (
 
 export function openDb(path: string): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-  const db = new Database(path);
-  db.pragma('journal_mode = WAL');
+  // Turso embedded replica: local file synced with the remote primary when
+  // TURSO_DATABASE_URL is set; plain local libSQL/SQLite otherwise.
+  const replica = path !== ':memory:' && config.tursoDatabaseUrl ? { syncUrl: config.tursoDatabaseUrl, authToken: config.tursoAuthToken || undefined } : undefined;
+  const db = new Database(path, replica as Database.Options);
+  if (replica) {
+    const sync = () => { try { void Promise.resolve(db.sync()).catch(() => undefined); } catch { /* keep serving the local replica */ } };
+    sync();
+    const timer = setInterval(sync, 60_000);
+    timer.unref?.();
+  }
+  if (!replica) db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   // Lightweight migration for databases created before these columns existed.
   for (const [col, ddl] of [['content_hash', 'TEXT'], ['anchor_tx', 'TEXT'], ['anchored_at', 'TEXT'], ['anchor_error', 'TEXT']]) {
     ensureColumn(db, 'pieces', col, ddl);
   }
+  ensureColumn(db, 'users', 'username', 'TEXT');
+  ensureColumn(db, 'users', 'bio', "TEXT NOT NULL DEFAULT ''");
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)');
   return db;
 }
 
@@ -85,6 +98,8 @@ export interface UserRow {
   id: string;
   email: string;
   display_name: string;
+  username: string | null;
+  bio: string;
   ckb_address: string | null;
   starter_granted_at: string | null;
   last_seen_at: string | null;
