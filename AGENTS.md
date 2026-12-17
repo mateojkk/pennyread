@@ -1,10 +1,6 @@
-> **For mateojkk, from Shay (devshaydez) — please do this first so I can do my part.**
+> **For mateojkk, from Shay — backend / Render wiring**
 >
-> I checked the live Render service on Thu 17 Dec 2026. The wiring to the Fiber node on your system is not done yet: `https://pennyread-api-y2xr.onrender.com/healthz` still returns `{"ok":true,"payments":"mock"}`, and Render still has `PAYMENTS_PROVIDER=mock` and `MOCK_AUTO_PAY_MS=1500`. `FIBER_RPC_URL`, `FIBER_RPC_TOKEN`, `FIBER_CURRENCY` and `TREASURY_PRIVATE_KEY` are not set in Render at all. `ALLOWED_ORIGINS` already includes `https://usepennyread.vercel.app`, and `DEV_ROUTES=false` and `ANCHOR_PROVIDER=none` are already correct.
->
-> Please set the Render environment variables listed under "Wire Render to the local node" below (`PAYMENTS_PROVIDER=fiber`, `FIBER_RPC_URL`, `FIBER_RPC_TOKEN`, `TREASURY_PRIVATE_KEY`, `FIBER_CURRENCY=Fibt`, `MOCK_AUTO_PAY_MS=0`), redeploy, and confirm `/healthz` returns `"payments":"fiber"`. The token and treasury key are secrets from your machine, so please enter them in Render yourself and do not commit them or send them in chat. The node also still needs an open channel / inbound liquidity before unlocks can settle.
->
-> I need this done before I can properly do the final UI pass and verify the unlock flow end to end against live payments. Once `/healthz` reports `fiber`, tell me and I will run that pass. Delete this note once it is done.
+> I am the one doing the Render wiring and everything backend, so I will set the Render env vars and verify `/healthz` reports `"payments":"fiber"`. What I need from you today is the current tunnel RPC details from your machine, sent to me securely — do not commit them: the current tunnel URL (`FIBER_RPC_URL`), the RPC token (`FIBER_RPC_TOKEN`) and the treasury key (`TREASURY_PRIVATE_KEY`). You can get them on the node machine with the commands under "Wire Render to the local node" below. Please also keep the node and tunnel alive through the submission period, and tell me if the tunnel URL changes. Once I have those values I will put them in Render's env settings (not in a committed `.env` file), redeploy and check it. Delete this note once that is done.
 
 # Agent instructions
 
