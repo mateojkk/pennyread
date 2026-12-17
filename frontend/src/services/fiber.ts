@@ -185,7 +185,15 @@ export const fiber = {
       }
       return { status: 'added' };
     } catch (err) {
-      if (isAppError(err) && err.code === 'ALREADY_GRANTED') return { status: 'already' };
+      if (isAppError(err) && err.code === 'ALREADY_GRANTED') {
+        // Credit may already be on the account but not yet prepared for spending.
+        const mode = await detectPaymentsMode();
+        if (mode !== 'mock') {
+          const res = await this.checkAccountFunds(email, 45_000).catch(() => ({ added: false }));
+          if (res.added) return { status: 'added' };
+        }
+        return { status: 'already' };
+      }
       if (isAppError(err) && (err.code === 'RATE_LIMITED' || err.code === 'CAP_REACHED')) {
         return { status: 'busy' };
       }
