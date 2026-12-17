@@ -243,6 +243,9 @@ export const fiber = {
     }
     // Live mode: only spendable channel balance is real. On-chain credit that
     // has not been prepared yet must not show as spendable balance.
+    // Channels list is empty before the hosted node finishes loading on
+    // refresh; do not overwrite a known balance with zero in that window.
+    if (channels.length === 0 && spendable === 0n && readBalance(email) > 0n) return;
     writeBalance(email, spendable);
   },
 
