@@ -1,6 +1,9 @@
+import { api, type ProfileUpdate, type UserProfile } from '../services/api';
+
 const DISPLAY_NAME_PREFIX = 'pennyread.displayName.v1:';
 const AVATAR_VARIANT_PREFIX = 'pennyread.avatarVariant.v1:';
 const BIO_PREFIX = 'pennyread.bio.v1:';
+const USERNAME_PREFIX = 'pennyread.username.v1:';
 
 const AUTHOR_BIOS: Record<string, string> = {
   'maya collins':
@@ -39,10 +42,49 @@ export function saveDisplayName(email: string, name: string): void {
   if (!email) return;
   try {
     window.localStorage.setItem(`${DISPLAY_NAME_PREFIX}${email.toLowerCase()}`, name.trim());
+  void api.updateProfile({ displayName: name.trim() }).then((p) => cacheProfile(email, p)).catch(() => undefined);
   } catch {
     // Private mode fallback
   }
   emitChange();
+}
+
+function cacheProfile(email: string, profile: UserProfile): void {
+  try {
+    const key = email.toLowerCase();
+    window.localStorage.setItem(`${DISPLAY_NAME_PREFIX}${key}`, profile.displayName);
+    window.localStorage.setItem(`${BIO_PREFIX}${key}`, profile.bio ?? '');
+    if (profile.username) window.localStorage.setItem(`${USERNAME_PREFIX}${key}`, profile.username);
+    else window.localStorage.removeItem(`${USERNAME_PREFIX}${key}`);
+  } catch { /* Private mode fallback */ }
+  emitChange();
+}
+
+/** Fetch the server profile and cache it locally; keeps local values offline. */
+export async function hydrateProfile(email: string): Promise<UserProfile | null> {
+  if (!email) return null;
+  try {
+    const profile = await api.getProfile();
+    if (profile.email.toLowerCase() !== email.toLowerCase()) return null;
+    cacheProfile(email, profile);
+    return profile;
+  } catch { return null; }
+}
+
+/** Save profile fields to the API (username claims throw when taken/invalid). */
+export async function saveProfile(email: string, update: ProfileUpdate): Promise<UserProfile> {
+  const profile = await api.updateProfile(update);
+  if (email) cacheProfile(email, profile);
+  return profile;
+}
+
+export function getSavedUsername(email: string): string {
+  if (!email) return '';
+  try { return (window.localStorage.getItem(`${USERNAME_PREFIX}${email.toLowerCase()}`) ?? '').trim(); } catch { return ''; }
+}
+
+export async function saveUsername(email: string, username: string): Promise<UserProfile> {
+  return saveProfile(email, { username: username.trim().toLowerCase() });
 }
 
 export function validateDisplayName(raw: string): string | null {
@@ -107,6 +149,7 @@ export function saveBio(email: string, bio: string): void {
   if (!email) return;
   try {
     window.localStorage.setItem(`${BIO_PREFIX}${email.toLowerCase()}`, bio.trim().slice(0, 240));
+  void api.updateProfile({ bio: bio.trim().slice(0, 240) }).then((p) => cacheProfile(email, p)).catch(() => undefined);
   } catch {
     // Private mode fallback
   }
