@@ -93,6 +93,14 @@ export function CreditOverlay() {
       const res = await fiber.claimFreeCredit(email, accountCode);
       if (res.status === 'added') {
         setMessage({ tone: 'ok', text: 'Free credit added to your balance.' });
+      } else if (res.status === 'pending') {
+        // The credit is on its way but not spendable yet: show the funding screen, which opens the
+        // balance by itself as soon as the funds arrive.
+        setMessage({
+          tone: 'ok',
+          text: 'Your free credit is on its way. Keep this window open and we’ll add it when it arrives.',
+        });
+        setView('fund');
       } else if (res.status === 'already') {
         setMessage({
           tone: 'warn',
@@ -321,7 +329,7 @@ export function CreditOverlay() {
                 <p className="muted" style={{ fontSize: 13, margin: 0, lineHeight: 1.5 }} role="status">
                   {adding
                     ? 'Adding to your balance… this can take a minute or two. If we email you a code, enter it when asked.'
-                    : 'Waiting for your credit to arrive. Keep this window open.'}
+                    : 'Waiting for credit to arrive. If your account already holds funds, we turn them into spendable credit by ourselves. Keep this window open.'}
                 </p>
               )
             )}

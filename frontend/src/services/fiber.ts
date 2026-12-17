@@ -171,7 +171,7 @@ export const fiber = {
   async claimFreeCredit(
     email: string,
     accountAddress: string,
-  ): Promise<{ status: 'added' | 'already' | 'busy' }> {
+  ): Promise<{ status: 'added' | 'pending' | 'already' | 'busy' }> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new AppError('OFFLINE');
     }
@@ -180,10 +180,11 @@ export const fiber = {
       const mode = await detectPaymentsMode();
       if (mode === 'mock') {
         writeBalance(email, readBalance(email) + BigInt(granted.amountShannons));
-      } else {
-        await this.checkAccountFunds(email, 45_000);
+        return { status: 'added' };
       }
-      return { status: 'added' };
+      // Real mode: the credit counts once the hosted node can spend it from a channel.
+      const { added } = await this.checkAccountFunds(email, 45_000);
+      return { status: added ? 'added' : 'pending' };
     } catch (err) {
       if (isAppError(err) && err.code === 'ALREADY_GRANTED') {
         // Credit may already be on the account but not yet prepared for spending.
