@@ -84,7 +84,15 @@ What already works and needs no change: all screens exist, the UI calls the real
 - A section invoice that expired before payment is rejected by the wallet as not valid. The existing one silent retry in `unlock.ts` covers it. Keep it.
 - Every API error body is `{ error: { code, message } }`. Codes the UI should map: `PAYMENT_REQUIRED`, `ALREADY_UNLOCKED`, `ALREADY_GRANTED`, `UNAUTHENTICATED`, `RATE_LIMITED`, `CAP_REACHED`, `INVALID_INPUT`, `NOT_FOUND`, `PAYOUT_FAILED`, `CREDIT_FAILED`. Add `CAP_REACHED` to the mapping.
 
-### 2. Final pass (Wednesday night)
+### 2. Credits from CKB, withdrawals and profile
+
+- CKB sent to the account address must become credits by itself, immediately. Watch the account address while the user is signed in (not only while the balance screen is open), prepare the balance as soon as money arrives, and retry a failed open. Show "preparing your balance" while it happens.
+- A single channel open is capped at 1,000 credits (`MAX_OPEN_SHANNONS`). If the account holds more, keep opening channels until the whole amount is covered, or raise the cap.
+- Credits must be withdrawable: a "Cash out" action in Account & details (and on the balance screen) returning credit to the user's account address, with a plain confirmation and the amount shown before and after. No technical words in the flow.
+- Never show a credit the node cannot spend. This is fixed in the balance logic; keep the rule for every new screen and every new balance source.
+- Profile: let the user edit their name and bio, and show them on the profile and author pages.
+
+### 3. Final pass (Wednesday night)
 
 Walk the whole demo path on the deployed UI against the hosted API, on a phone-sized screen and a desktop: landing, explore, a piece, the free section, Read on, sign-in, setup, unlock, chat, receipts, publish a piece, earnings, withdraw. Fix anything that errors, shows a technical word or shows a demo label. Then freeze features.
 
@@ -140,4 +148,7 @@ npm run dev              # http://localhost:8787
 
 ## Requests for the API
 
-(none yet)
+- Database: `users` already stores `email`, `display_name`, `ckb_address`, `starter_granted_at` and `starter_tx`, which is how a claim is known. Add a `bio TEXT` column (a small migration like the existing `pieces` ones).
+- `GET /api/profile` and `PATCH /api/profile` for the signed-in user, storing and returning `{ displayName, bio }`.
+- A starter-credit status route (for example `GET /api/credit/starter`, or `starterGrantedAt` in the profile response) so the UI can hide the free-credit claim on any device, not only in the browser where it was used.
+- A withdraw route for any signed-in user: create an invoice in the user's own wallet and let the platform node pay it, like `POST /api/publisher/payout` but not publisher-only, or let that route serve readers too. Record each withdrawal so it can appear in receipts.
