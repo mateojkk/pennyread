@@ -174,6 +174,7 @@ export function KeyWayApprovalOverlay() {
   return (
     <div
       className="modal-backdrop"
+      style={{ zIndex: 200 }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="kw-approval-title"
