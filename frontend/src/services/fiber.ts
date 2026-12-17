@@ -7,6 +7,7 @@ import { getKeyWayRuntime, type KeyWayRuntime } from './keywayBridge';
 // v2: drop simulated local balances from mock mode; live balance comes from channels.
 const BALANCE_PREFIX = 'pennyread.balance.v2:';
 const READY_PREFIX = 'pennyread.ready.v2:';
+const CLAIMED_PREFIX = 'pennyread.starterClaimed.v1:';
 const FALLBACK_STARTER_SHANNONS = '50000000000';
 
 // Add credit: simulated mode adds 100 credits; real mode opens a balance from the funds the user claimed.
@@ -57,6 +58,18 @@ function keyForBalance(email: string): string {
 
 function keyForReady(email: string): string {
   return `${READY_PREFIX}${email.toLowerCase()}`;
+}
+
+function keyForClaimed(email: string): string {
+  return `${CLAIMED_PREFIX}${email.toLowerCase()}`;
+}
+
+function markClaimed(email: string): void {
+  try {
+    localStorage.setItem(keyForClaimed(email), '1');
+  } catch {
+    // ignore storage errors
+  }
 }
 
 function readBalance(email: string): bigint {
@@ -156,6 +169,16 @@ export const fiber = {
     return localStorage.getItem(keyForReady(email)) === '1';
   },
 
+  /** True when this account already used its one free credit (learned when the claim was made here). */
+  hasClaimedFreeCredit(email: string | null | undefined): boolean {
+    if (!email) return false;
+    try {
+      return localStorage.getItem(keyForClaimed(email)) === '1';
+    } catch {
+      return false;
+    }
+  },
+
   canTopUp(): boolean {
     return true;
   },
@@ -177,6 +200,7 @@ export const fiber = {
     }
     try {
       const granted = await api.claimStarterCredit(accountAddress);
+      markClaimed(email);
       const mode = await detectPaymentsMode();
       if (mode === 'mock') {
         writeBalance(email, readBalance(email) + BigInt(granted.amountShannons));
@@ -187,6 +211,7 @@ export const fiber = {
       return { status: added ? 'added' : 'pending' };
     } catch (err) {
       if (isAppError(err) && err.code === 'ALREADY_GRANTED') {
+        markClaimed(email);
         // Credit may already be on the account but not yet prepared for spending.
         const mode = await detectPaymentsMode();
         if (mode !== 'mock') {
@@ -280,6 +305,7 @@ export const fiber = {
       }
     } catch (err) {
       if (isAppError(err) && err.code === 'ALREADY_GRANTED') {
+        markClaimed(session.email);
         if (mode === 'mock' && localStorage.getItem(keyForBalance(session.email)) === null) {
           writeBalance(session.email, BigInt(FALLBACK_STARTER_SHANNONS));
         }

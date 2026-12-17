@@ -17,6 +17,7 @@ export function CreditOverlay() {
   const [claiming, setClaiming] = useState(false);
   const [adding, setAdding] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [claimed, setClaimed] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const checkingRef = useRef(false);
   const doneRef = useRef(false);
@@ -32,6 +33,7 @@ export function CreditOverlay() {
       setAdding(false);
       return;
     }
+    setClaimed(fiber.hasClaimedFreeCredit(email));
     let cancelled = false;
     void fiber.usesSimulatedPayments().then((value) => {
       if (!cancelled) setSimulated(value);
@@ -39,7 +41,7 @@ export function CreditOverlay() {
     return () => {
       cancelled = true;
     };
-  }, [activeOverlay]);
+  }, [activeOverlay, email]);
 
   // "Fund it yourself": while this screen is open, look for the claimed funds and add them automatically.
   useEffect(() => {
@@ -91,6 +93,7 @@ export function CreditOverlay() {
     setMessage(null);
     try {
       const res = await fiber.claimFreeCredit(email, accountCode);
+      if (res.status !== 'busy') setClaimed(true);
       if (res.status === 'added') {
         setMessage({ tone: 'ok', text: 'Free credit added to your balance.' });
       } else if (res.status === 'pending') {
@@ -229,14 +232,16 @@ export function CreditOverlay() {
             <p className="muted" style={{ fontSize: 14, margin: '0 0 6px', lineHeight: 1.55 }}>
               Credits unlock sections with one tap and pay for live chats by the minute.
             </p>
-            <button
-              type="button"
-              className="btn btn-primary btn-full"
-              disabled={claiming}
-              onClick={() => void claimFree()}
-            >
-              {claiming ? 'Adding your free credit…' : 'Claim free credit'}
-            </button>
+            {!claimed && (
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                disabled={claiming}
+                onClick={() => void claimFree()}
+              >
+                {claiming ? 'Adding your free credit…' : 'Claim free credit'}
+              </button>
+            )}
             {claiming && simulated === false && (
               <p className="muted" style={{ fontSize: 13, margin: 0, lineHeight: 1.5 }}>
                 Preparing your balance… A confirmation popup may appear here, and we may email you a code — enter that code in the popup when it shows. Keep this window open; this can take a minute or two.
