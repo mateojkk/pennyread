@@ -263,7 +263,14 @@ export const fiber = {
       return readBalance(session.email).toString();
     }
     try {
-      const granted = await api.claimStarterCredit(session.accountAddress);
+      // KeyWay may report a short address before wallet setup finishes; wait for the full one.
+      let claimAddress = session.accountAddress;
+      for (let i = 0; i < 10 && (!claimAddress || claimAddress.length < 90); i += 1) {
+        await wait(1500);
+        const rtAddress = getKeyWayRuntime()?.address;
+        if (rtAddress && rtAddress.length > (claimAddress?.length ?? 0)) claimAddress = rtAddress;
+      }
+      const granted = await api.claimStarterCredit(claimAddress);
       if (mode === 'mock') {
         const next = readBalance(session.email) + BigInt(granted.amountShannons);
         writeBalance(session.email, next);
@@ -281,9 +288,11 @@ export const fiber = {
         if (mode === 'mock' && localStorage.getItem(keyForBalance(session.email)) === null) {
           writeBalance(session.email, BigInt(FALLBACK_STARTER_SHANNONS));
         }
-      } else {
+      } else if (mode === 'mock') {
         throw err;
       }
+      // Live mode: do not crash setup on starter failure; funds may already
+      // be on the account and preparing the balance below is what matters.
     }
 
     if (mode === 'mock') {
