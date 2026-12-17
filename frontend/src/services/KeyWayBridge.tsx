@@ -15,6 +15,27 @@ export function KeyWayBridge() {
   const wallet = useCkbWallet();
   const kwFiber = useFiber();
   const prevAuthRef = useRef(false);
+  const warmedUpRef = useRef(false);
+
+  // Warm up the hosted node and refresh channels as soon as the reader is
+  // signed in, so balance is current on refresh instead of only at payment.
+  useEffect(() => {
+    if (!kw.authenticated) {
+      warmedUpRef.current = false;
+      return;
+    }
+    if (warmedUpRef.current) return;
+    warmedUpRef.current = true;
+    void (async () => {
+      try {
+        if (kwFiber.status !== 'running') await kwFiber.start();
+        await kwFiber.refreshChannels();
+        await wallet.refreshBalance?.();
+      } catch {
+        warmedUpRef.current = false;
+      }
+    })();
+  }, [kw.authenticated, kwFiber.status, kwFiber.start, kwFiber.refreshChannels, wallet.refreshBalance]);
 
   useEffect(() => {
     setKeyWayRuntime({
