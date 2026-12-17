@@ -129,6 +129,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubFiber = fiber.subscribe((nextBal) => {
       setBalanceShannons(nextBal);
     });
+    const unsubNotices = fiber.subscribeNotices((text) => showToast(text));
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
@@ -137,6 +138,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       unsubAuth();
       unsubFiber();
+      unsubNotices();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       clearSlowTimer();

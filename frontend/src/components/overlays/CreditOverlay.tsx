@@ -11,13 +11,15 @@ type View = 'main' | 'fund';
 type Message = { tone: 'ok' | 'warn'; text: string };
 
 export function CreditOverlay() {
-  const { activeOverlay, closeOverlay, openAccount, balanceCredits, session } = useApp();
+  const { activeOverlay, closeOverlay, openAccount, balanceCredits, session, cashOut } = useApp();
   const [view, setView] = useState<View>('main');
   const [simulated, setSimulated] = useState<boolean | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [adding, setAdding] = useState(false);
   const [copied, setCopied] = useState(false);
   const [claimed, setClaimed] = useState(false);
+  const [confirmCashOut, setConfirmCashOut] = useState(false);
+  const [cashingOut, setCashingOut] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const checkingRef = useRef(false);
   const doneRef = useRef(false);
@@ -31,6 +33,8 @@ export function CreditOverlay() {
       setMessage(null);
       setClaiming(false);
       setAdding(false);
+      setConfirmCashOut(false);
+      setCashingOut(false);
       return;
     }
     setClaimed(fiber.hasClaimedFreeCredit(email));
@@ -122,6 +126,29 @@ export function CreditOverlay() {
       });
     } finally {
       setClaiming(false);
+    }
+  }
+
+  async function doCashOut() {
+    setCashingOut(true);
+    setMessage(null);
+    try {
+      const moved = await cashOut();
+      setConfirmCashOut(false);
+      setMessage({
+        tone: 'ok',
+        text:
+          moved > 0
+            ? `${formatCredits(moved)} on the way back to your account.`
+            : 'Your balance is already empty.',
+      });
+    } catch (err) {
+      setMessage({
+        tone: 'warn',
+        text: isAppError(err) ? err.userMessage : 'We couldn’t complete that. Try again.',
+      });
+    } finally {
+      setCashingOut(false);
     }
   }
 
@@ -257,6 +284,52 @@ export function CreditOverlay() {
             >
               Fund your balance yourself
             </button>
+            {balanceCredits > 0 && !confirmCashOut && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-full"
+                onClick={() => {
+                  setMessage(null);
+                  setConfirmCashOut(true);
+                }}
+              >
+                Cash out
+              </button>
+            )}
+            {confirmCashOut && (
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface-muted)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <p style={{ fontSize: 14, margin: 0, lineHeight: 1.5 }}>
+                  Move {formatCredits(balanceCredits)} back to your account address? You can add
+                  them again later.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  disabled={cashingOut}
+                  onClick={() => void doCashOut()}
+                >
+                  {cashingOut ? 'Moving your credit…' : `Move ${formatCredits(balanceCredits)} back`}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-full"
+                  disabled={cashingOut}
+                  onClick={() => setConfirmCashOut(false)}
+                >
+                  Keep it here
+                </button>
+              </div>
+            )}
             {message && (
               <p
                 role="status"

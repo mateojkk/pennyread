@@ -102,5 +102,13 @@ export function KeyWayBridge() {
     kwFiber.openChannel,
   ]);
 
+  // While signed in, turn CKB sent to the account address into credit by itself.
+  useEffect(() => {
+    if (!kw.authenticated) return;
+    const email = auth.getSession()?.email;
+    if (!email) return;
+    return fiber.startCreditWatcher(email);
+  }, [kw.authenticated, kw.user?.id]);
+
   return null;
 }

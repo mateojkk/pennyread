@@ -16,12 +16,27 @@ const MIN_OPEN_SHANNONS = 40_000_000_000n; // KeyWay public peers accept at leas
 const MAX_OPEN_SHANNONS = 100_000_000_000n; // open at most 1,000 credits at a time
 const KEEP_BACK_SHANNONS = 10_000_000_000n; // left in the account for network costs
 
+// While signed in, keep this much spendable credit prepared from on-chain funds (3 channels of 1,000).
+// The rest stays on the account address and can be opened later or cashed out.
+const WATCH_TARGET_SHANNONS = 300_000_000_000n;
+const WATCH_INTERVAL_MS = 15_000;
+
 type PaymentsMode = 'mock' | 'fiber';
 let paymentsMode: PaymentsMode | null = null;
 let paymentsModePromise: Promise<PaymentsMode> | null = null;
 
 type BalanceListener = (balanceShannons: string) => void;
 const listeners = new Set<BalanceListener>();
+
+type NoticeListener = (text: string) => void;
+const noticeListeners = new Set<NoticeListener>();
+
+function notify(text: string): void {
+  noticeListeners.forEach((fn) => fn(text));
+}
+
+let watchTimer: number | null = null;
+let watchBusy = false;
 
 function detectPaymentsMode(): Promise<PaymentsMode> {
   if (paymentsMode) return Promise.resolve(paymentsMode);
@@ -118,6 +133,50 @@ async function waitForAccountFunds(rt: KeyWayRuntime, atLeast: bigint, maxMs: nu
     }
     if (balance >= atLeast || Date.now() >= end) return balance;
     await wait(3000);
+  }
+}
+
+/** Mirrors the node's spendable channel balance, keeping a known balance while channels are still loading. */
+function applyChannelBalance(email: string, channels: KeyWayChannel[]): bigint {
+  const spendable = sumSpendableChannels(channels);
+  if (channels.length === 0 && spendable === 0n && readBalance(email) > 0n) return spendable;
+  writeBalance(email, spendable);
+  return spendable;
+}
+
+/**
+ * Turns on-chain funds into spendable credit until the watch target is covered.
+ * Each channel open is capped, so several may be needed.
+ */
+async function prepareMoreBalance(email: string, rt: KeyWayRuntime): Promise<void> {
+  let spendable = sumSpendableChannels(await rt.refreshChannels().catch(() => rt.channels));
+  const need = MIN_OPEN_SHANNONS + KEEP_BACK_SHANNONS;
+  while (spendable < WATCH_TARGET_SHANNONS) {
+    const funds = await waitForAccountFunds(rt, need, 0);
+    if (funds < need) return;
+    notify('Preparing your balance…');
+    if (!(await openBalanceFromFunds(email, rt, funds))) return;
+    notify('Credit arrived.');
+    spendable = sumSpendableChannels(await rt.refreshChannels().catch(() => rt.channels));
+  }
+}
+
+async function watchTick(email: string): Promise<void> {
+  if (watchBusy) return;
+  watchBusy = true;
+  try {
+    if ((await detectPaymentsMode()) === 'mock') return;
+    const rt = getKeyWayRuntime();
+    if (!rt?.authenticated) return;
+    if (rt.fiberStatus === 'stopped' || rt.fiberStatus === 'error') {
+      await rt.startFiber();
+    }
+    applyChannelBalance(email, await rt.refreshChannels().catch(() => rt.channels));
+    if (rt.fiberStatus === 'running') await prepareMoreBalance(email, rt);
+  } catch {
+    // The next tick retries.
+  } finally {
+    watchBusy = false;
   }
 }
 
@@ -504,19 +563,53 @@ export const fiber = {
       throw new AppError('OFFLINE');
     }
     const current = readBalance(email);
-    const rt = getKeyWayRuntime();
-    if (rt?.authenticated && rt.closeChannel && rt.channels.length > 0) {
-      for (const ch of rt.channels) {
-        if (ch.status === 'ready') {
-          await rt.closeChannel(ch.id);
-        }
-      }
-      await rt.refreshChannels().catch(() => []);
-    } else {
+    if ((await detectPaymentsMode()) === 'mock') {
       await wait(350);
+      writeBalance(email, 0n);
+      return { returnedShannons: current.toString() };
     }
+    const rt = getKeyWayRuntime();
+    if (!rt?.authenticated || !rt.closeChannel) {
+      throw new AppError('UNAUTHENTICATED', 401);
+    }
+    // Close what the node really has, never zero the balance on a stale list.
+    const channels = await rt.refreshChannels().catch(() => rt.channels);
+    const ready = channels.filter((ch) => ch.status === 'ready');
+    if (ready.length === 0) {
+      writeBalance(email, sumSpendableChannels(channels));
+      return { returnedShannons: '0' };
+    }
+    for (const ch of ready) {
+      await rt.closeChannel(ch.id);
+    }
+    await rt.refreshChannels().catch(() => []);
     writeBalance(email, 0n);
     return { returnedShannons: current.toString() };
+  },
+
+  /**
+   * Watches a signed-in account: CKB sent to the account address becomes spendable credit
+   * by itself, and the visible balance follows the node. Returns a stop function.
+   */
+  startCreditWatcher(email: string): () => void {
+    this.stopCreditWatcher();
+    const tick = () => void watchTick(email);
+    tick();
+    watchTimer = window.setInterval(tick, WATCH_INTERVAL_MS);
+    return () => this.stopCreditWatcher();
+  },
+
+  stopCreditWatcher(): void {
+    if (watchTimer !== null) window.clearInterval(watchTimer);
+    watchTimer = null;
+  },
+
+  /** Plain-language progress from background credit work, for toasts. */
+  subscribeNotices(listener: NoticeListener): () => void {
+    noticeListeners.add(listener);
+    return () => {
+      noticeListeners.delete(listener);
+    };
   },
 
   subscribe(listener: BalanceListener): () => void {

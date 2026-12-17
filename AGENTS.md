@@ -84,13 +84,9 @@ What already works and needs no change: all screens exist, the UI calls the real
 - A section invoice that expired before payment is rejected by the wallet as not valid. The existing one silent retry in `unlock.ts` covers it. Keep it.
 - Every API error body is `{ error: { code, message } }`. Codes the UI should map: `PAYMENT_REQUIRED`, `ALREADY_UNLOCKED`, `ALREADY_GRANTED`, `UNAUTHENTICATED`, `RATE_LIMITED`, `CAP_REACHED`, `INVALID_INPUT`, `NOT_FOUND`, `PAYOUT_FAILED`, `CREDIT_FAILED`. Add `CAP_REACHED` to the mapping.
 
-### 2. Credits from CKB, withdrawals and profile
+### 2. Profile name and bio across devices
 
-- CKB sent to the account address must become credits by itself, immediately. Watch the account address while the user is signed in (not only while the balance screen is open), prepare the balance as soon as money arrives, and retry a failed open. Show "preparing your balance" while it happens.
-- A single channel open is capped at 1,000 credits (`MAX_OPEN_SHANNONS`). If the account holds more, keep opening channels until the whole amount is covered, or raise the cap.
-- Credits must be withdrawable: a "Cash out" action in Account & details (and on the balance screen) returning credit to the user's account address, with a plain confirmation and the amount shown before and after. No technical words in the flow.
-- Never show a credit the node cannot spend. This is fixed in the balance logic; keep the rule for every new screen and every new balance source.
-- Profile: let the user edit their name and bio, and show them on the profile and author pages.
+- The profile page can edit the name and bio already, but only in this browser. Once the API has the profile routes (see "Requests for the API"), load and save them through the API so they follow the account, and show the bio on author pages for other users.
 
 ### 3. Final pass (Wednesday night)
 
