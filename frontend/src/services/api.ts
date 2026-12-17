@@ -54,7 +54,7 @@ function mapBackendCode(status: number, rawCode?: string): AppErrorCode {
 async function request<T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST';
+    method?: 'GET' | 'POST' | 'PATCH';
     body?: unknown;
     requireAuth?: boolean;
     signal?: AbortSignal;
@@ -145,7 +145,12 @@ function buildWsUrl(chatId: string, email: string): string {
  * Thin backend API module connected to the Pennyread API server.
  * Every screen calls only this module for data and real-time chat events.
  */
+export interface UserProfile { id: string; email: string; displayName: string; username: string | null; bio: string; }
+export interface ProfileUpdate { username?: string | null; displayName?: string; bio?: string; }
+
 export const api = {
+  getProfile: () => request<UserProfile>('/api/me/profile', { requireAuth: true }),
+  updateProfile: (update: ProfileUpdate) => request<UserProfile>('/api/me/profile', { method: 'PATCH', body: update, requireAuth: true }),
   getHealth(signal?: AbortSignal): Promise<{ ok: boolean; payments: string }> {
     return request<{ ok: boolean; payments: string }>('/healthz', { signal });
   },
