@@ -237,6 +237,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!fiber.isReady(current.email)) {
+        showToast('Preparing your balance… this can take a minute.', 'success');
         pendingActionRef.current = action;
         if (
           setupStage === 'idle' ||
@@ -249,7 +250,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       void Promise.resolve(action(current));
     },
-    [runSetupForSession, setupStage],
+    [runSetupForSession, setupStage, showToast],
   );
 
   const retrySetup = useCallback(() => {
