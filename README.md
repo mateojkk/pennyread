@@ -108,7 +108,7 @@ We would rather you know exactly what you are looking at.
 
 **Real, on CKB testnet, with our own Fiber node (FNN v0.11.0-rc2):** invoice creation, payment and confirmation for unlocks; publisher payouts over Fiber; starter credit as an on-chain transfer; proof-of-publication cells; sign-in and balance through KeyWay.
 
-**Simulated in the hosted app you open from the link above:** a free host cannot keep a Fiber node and its channel state, so the hosted API runs with simulated payments (one setting, `PAYMENTS_PROVIDER`, switches between simulated and real; the code path is the same). The demo video was recorded on this hosted build, so it shows the product flow rather than live network payments. The measurements and explorer links above are the real-network evidence.
+**Live in the hosted app you open from the link above:** the hosted API runs with `PAYMENTS_PROVIDER=fiber`, wired to our own Fiber node (hosted by a team member for the submission period and reached over a secure tunnel). You can check it yourself: `GET https://pennyread-api-y2xr.onrender.com/healthz` returns `{"ok":true,"payments":"fiber"}`. Invoice creation through the hosted API to the node, and starter credit landing for a new reader, were verified live on 17 December 2026. One honest caveat: paying an invoice still needs inbound liquidity on our node's channel, which we are finalising — until that lands, an unlock can fail with a calm "try again" message rather than settling. The free API host also sleeps when idle, so the first request can take up to a minute; if the node or tunnel restarts, its address changes and the API must be repointed before payments work again.
 
 **Other limits, plainly:**
 
