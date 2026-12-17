@@ -239,7 +239,7 @@ export function CreditOverlay() {
             </button>
             {claiming && simulated === false && (
               <p className="muted" style={{ fontSize: 13, margin: 0, lineHeight: 1.5 }}>
-                This can take a minute or two. If we email you a code, enter it when asked.
+                Preparing your balance… A confirmation popup may appear here, and we may email you a code — enter that code in the popup when it shows. Keep this window open; this can take a minute or two.
               </p>
             )}
             <button
@@ -328,7 +328,7 @@ export function CreditOverlay() {
               !message && (
                 <p className="muted" style={{ fontSize: 13, margin: 0, lineHeight: 1.5 }} role="status">
                   {adding
-                    ? 'Adding to your balance… this can take a minute or two. If we email you a code, enter it when asked.'
+                    ? 'Adding to your balance… A confirmation popup may appear here, and we may email you a code — enter that code in the popup when it shows. Keep this window open; this can take a minute or two.'
                     : 'Waiting for credit to arrive. If your account already holds funds, we turn them into spendable credit by ourselves. Keep this window open.'}
                 </p>
               )
