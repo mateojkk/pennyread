@@ -1,3 +1,4 @@
+import { ccc } from '@ckb-ccc/core';
 import type { KeyWayChannel } from '@ckb-keyway/react';
 import type { AuthSession, SetupStage } from '../types/models';
 import { api } from './api';
@@ -37,6 +38,8 @@ function notify(text: string): void {
 
 let watchTimer: number | null = null;
 let watchBusy = false;
+// A wallet transfer is in flight: the watcher must not open channels with the same funds.
+let withdrawInProgress = false;
 
 function detectPaymentsMode(): Promise<PaymentsMode> {
   if (paymentsMode) return Promise.resolve(paymentsMode);
@@ -162,7 +165,7 @@ async function prepareMoreBalance(email: string, rt: KeyWayRuntime): Promise<voi
 }
 
 async function watchTick(email: string): Promise<void> {
-  if (watchBusy) return;
+  if (watchBusy || withdrawInProgress) return;
   watchBusy = true;
   try {
     if ((await detectPaymentsMode()) === 'mock') return;
@@ -555,6 +558,46 @@ export const fiber = {
     writeBalance(email, current + BigInt(amountShannons));
   },
 
+  /** What the account address holds on-chain, in shannons. Not credit until prepared. */
+  async getAccountFundsShannons(): Promise<bigint> {
+    const rt = getKeyWayRuntime();
+    if (!rt?.authenticated) return 0n;
+    if (rt.refreshBalance) return await rt.refreshBalance().catch(() => rt.onChainBalance ?? 0n);
+    return rt.onChainBalance ?? 0n;
+  },
+
+  /**
+   * Sends money from the account address to a wallet address the user owns.
+   * KeyWay shows the user the transaction to approve (and may ask for an emailed code).
+   */
+  async sendToAddress(to: string, amountShannons: bigint): Promise<string> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new AppError('OFFLINE');
+    }
+    if (amountShannons <= 0n) throw new AppError('INVALID_INPUT', 400);
+    const rt = getKeyWayRuntime();
+    if (!rt?.authenticated || !rt.signer) throw new AppError('UNAUTHENTICATED', 401);
+    let script;
+    try {
+      ({ script } = await ccc.Address.fromString(to.trim(), rt.signer.client));
+    } catch {
+      throw new AppError('INVALID_INPUT', 400, 'That wallet address doesn’t look right.');
+    }
+    withdrawInProgress = true;
+    try {
+      const tx = ccc.Transaction.from({
+        outputs: [{ lock: script, capacity: amountShannons }],
+      });
+      await tx.completeInputsByCapacity(rt.signer);
+      await tx.completeFeeBy(rt.signer, 1000);
+      const txHash = await rt.signer.sendTransaction(tx);
+      if (rt.refreshBalance) await rt.refreshBalance().catch(() => undefined);
+      return txHash;
+    } finally {
+      withdrawInProgress = false;
+    }
+  },
+
   /**
    * Return remaining balance to the account address (Account/Settings -> Details -> Cash out).
    */
@@ -584,6 +627,8 @@ export const fiber = {
     }
     await rt.refreshChannels().catch(() => []);
     writeBalance(email, 0n);
+    // Do not immediately turn the returned money back into channels.
+    this.stopCreditWatcher();
     return { returnedShannons: current.toString() };
   },
 

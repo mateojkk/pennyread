@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Copy, Check, LogOut, Receipt, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { isAppError } from '../../services/errors';
-import { formatCredits } from '../../utils/credits';
+import { fiber } from '../../services/fiber';
+import { creditsToShannons, formatCredits, shannonsToCredits } from '../../utils/credits';
 import { UserAvatar } from '../UserAvatar';
 
 export function AccountOverlay() {
@@ -13,8 +14,49 @@ export function AccountOverlay() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [cashingOut, setCashingOut] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [toAddress, setToAddress] = useState('');
+  const [amountText, setAmountText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendMessage, setSendMessage] = useState<string | null>(null);
+  const [fundsShannons, setFundsShannons] = useState<bigint | null>(null);
+
+  useEffect(() => {
+    if (!detailsOpen) return;
+    let cancelled = false;
+    void fiber.getAccountFundsShannons().then((value) => {
+      if (!cancelled) setFundsShannons(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [detailsOpen]);
 
   if (activeOverlay !== 'account' || !session) return null;
+
+  const fundsCredits = fundsShannons === null ? null : shannonsToCredits(fundsShannons);
+
+  async function handleSend() {
+    const credits = Math.floor(Number(amountText));
+    if (!Number.isFinite(credits) || credits <= 0) {
+      setSendMessage('Enter how many credits to send.');
+      return;
+    }
+    setSending(true);
+    setSendMessage(null);
+    try {
+      await fiber.sendToAddress(toAddress, BigInt(creditsToShannons(credits)));
+      setSendMessage(`Sent ${formatCredits(credits)} to your wallet.`);
+      setAmountText('');
+      setFundsShannons(await fiber.getAccountFundsShannons());
+    } catch (err) {
+      setSendMessage(
+        isAppError(err) ? err.userMessage : 'We couldn’t send that. Try again.',
+      );
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function handleCopyAddress() {
     if (!session) return;
@@ -199,6 +241,75 @@ export function AccountOverlay() {
                   <p className="field-hint" style={{ margin: '6px 0 0' }}>
                     Returns your remaining balance to your account address.
                   </p>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-full"
+                    onClick={() => {
+                      setSendMessage(null);
+                      setSendOpen((prev) => !prev);
+                    }}
+                  >
+                    Send to my wallet
+                  </button>
+                  <p className="field-hint" style={{ margin: '6px 0 0' }}>
+                    Moves money from your Pennyread account to a wallet address you own.
+                  </p>
+                  {sendOpen && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+                      {fundsCredits !== null && (
+                        <p className="field-hint" style={{ margin: 0 }}>
+                          In your account: {formatCredits(fundsCredits)}
+                        </p>
+                      )}
+                      <input
+                        className="input"
+                        placeholder="Your wallet address"
+                        value={toAddress}
+                        onChange={(e) => setToAddress(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                      <input
+                        className="input tabular"
+                        placeholder="Amount in credits"
+                        inputMode="numeric"
+                        value={amountText}
+                        onChange={(e) => setAmountText(e.target.value.replace(/[^0-9]/g, ''))}
+                      />
+                      {fundsCredits !== null && fundsCredits > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ alignSelf: 'flex-start' }}
+                          onClick={() => setAmountText(String(fundsCredits - 1))}
+                        >
+                          Use all but 1 credit (for network costs)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-full"
+                        disabled={sending || !toAddress.trim() || !amountText}
+                        onClick={() => void handleSend()}
+                      >
+                        {sending ? 'Sending…' : 'Send'}
+                      </button>
+                      <p className="field-hint" style={{ margin: 0 }}>
+                        We’ll ask you to approve this, and may email you a code.
+                      </p>
+                      {sendMessage && (
+                        <p
+                          role="status"
+                          style={{ fontSize: 13, margin: 0, fontWeight: 500 }}
+                        >
+                          {sendMessage}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

@@ -1,3 +1,4 @@
+import type { Signer } from '@ckb-ccc/core';
 import type { KeyWayChannel, KeyWayFiberNode, PaymentEstimate } from '@ckb-keyway/react';
 
 /**
@@ -12,6 +13,7 @@ export interface KeyWayRuntime {
   logout: () => Promise<void>;
   walletStatus: 'error' | 'ready' | 'disconnected' | 'loading';
   address?: string;
+  signer?: Signer;
   onChainBalance?: bigint;
   refreshBalance?: () => Promise<bigint>;
   fiberStatus: 'running' | 'stopped' | 'error' | 'starting';

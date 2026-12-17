@@ -46,6 +46,7 @@ export function KeyWayBridge() {
       logout: kw.logout,
       walletStatus: wallet.status,
       address: wallet.address,
+      signer: wallet.signer,
       onChainBalance: wallet.balance,
       refreshBalance: wallet.refreshBalance,
       fiberStatus: kwFiber.status,
