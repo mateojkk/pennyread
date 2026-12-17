@@ -4,13 +4,14 @@ import { api } from './api';
 import { AppError, isAppError } from './errors';
 import { getKeyWayRuntime, type KeyWayRuntime } from './keywayBridge';
 
-const BALANCE_PREFIX = 'pennyread.balance.v1:';
-const READY_PREFIX = 'pennyread.ready.v1:';
+// v2: drop simulated local balances from mock mode; live balance comes from channels.
+const BALANCE_PREFIX = 'pennyread.balance.v2:';
+const READY_PREFIX = 'pennyread.ready.v2:';
 const FALLBACK_STARTER_SHANNONS = '50000000000';
 
 // Add credit: simulated mode adds 100 credits; real mode opens a balance from the funds the user claimed.
 const SIMULATED_TOP_UP_SHANNONS = 10_000_000_000n;
-const MIN_OPEN_SHANNONS = 20_000_000_000n; // smallest balance worth opening: 200 credits
+const MIN_OPEN_SHANNONS = 40_000_000_000n; // KeyWay public peers accept at least 400 credits
 const MAX_OPEN_SHANNONS = 100_000_000_000n; // open at most 1,000 credits at a time
 const KEEP_BACK_SHANNONS = 10_000_000_000n; // left in the account for network costs
 
@@ -221,13 +222,19 @@ export const fiber = {
     onChainBalance?: bigint,
   ): void {
     const spendable = sumSpendableChannels(channels);
-    if (spendable > 0n) {
-      writeBalance(email, spendable);
-    } else if (typeof onChainBalance === 'bigint' && onChainBalance > 0n) {
-      if (localStorage.getItem(keyForBalance(email)) === null) {
-        writeBalance(email, onChainBalance);
+    if (paymentsMode === 'mock') {
+      if (spendable > 0n) {
+        writeBalance(email, spendable);
+      } else if (typeof onChainBalance === 'bigint' && onChainBalance > 0n) {
+        if (localStorage.getItem(keyForBalance(email)) === null) {
+          writeBalance(email, onChainBalance);
+        }
       }
+      return;
     }
+    // Live mode: only spendable channel balance is real. On-chain credit that
+    // has not been prepared yet must not show as spendable balance.
+    writeBalance(email, spendable);
   },
 
   /**
@@ -248,11 +255,13 @@ export const fiber = {
     }
     try {
       const granted = await api.claimStarterCredit(session.accountAddress);
-      const next = readBalance(session.email) + BigInt(granted.amountShannons);
-      writeBalance(session.email, next);
+      if (mode === 'mock') {
+        const next = readBalance(session.email) + BigInt(granted.amountShannons);
+        writeBalance(session.email, next);
+      }
     } catch (err) {
       if (isAppError(err) && err.code === 'ALREADY_GRANTED') {
-        if (localStorage.getItem(keyForBalance(session.email)) === null) {
+        if (mode === 'mock' && localStorage.getItem(keyForBalance(session.email)) === null) {
           writeBalance(session.email, BigInt(FALLBACK_STARTER_SHANNONS));
         }
       } else if (
@@ -260,7 +269,7 @@ export const fiber = {
         (err.code === 'RATE_LIMITED' || err.code === 'CAP_REACHED')
       ) {
         // Do not block sign-in or setup when starter credit is temporarily busy.
-        if (localStorage.getItem(keyForBalance(session.email)) === null) {
+        if (mode === 'mock' && localStorage.getItem(keyForBalance(session.email)) === null) {
           writeBalance(session.email, BigInt(FALLBACK_STARTER_SHANNONS));
         }
       } else {
@@ -390,11 +399,7 @@ export const fiber = {
 
     const channels = await rt.refreshChannels().catch(() => rt.channels);
     const remaining = sumSpendableChannels(channels);
-    if (remaining > 0n) {
-      writeBalance(email, remaining);
-    } else {
-      writeBalance(email, readBalance(email) - cost);
-    }
+    writeBalance(email, remaining);
   },
 
   /**
@@ -439,6 +444,7 @@ export const fiber = {
    * Reflects received publisher withdrawal in the visible balance immediately.
    */
   creditBalance(email: string, amountShannons: string): void {
+    if (paymentsMode !== 'mock') return; // live balance syncs from channels
     const current = readBalance(email);
     writeBalance(email, current + BigInt(amountShannons));
   },
