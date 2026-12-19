@@ -211,6 +211,33 @@ function mapKeyWayErrorCode(code?: string): AppError {
     case 'INVOICE_EXPIRED':
     case 'PAYMENT_TIMEOUT':
       return new AppError('INVOICE_EXPIRED', 408);
+    case 'FEE_LIMIT_EXCEEDED':
+      return new AppError(
+        'PAYMENT_FAILED',
+        502,
+        'The network cost for this unlock is higher than usual. Try again in a moment.',
+      );
+    case 'WAITING_ONCHAIN_SETTLEMENT':
+      return new AppError(
+        'PAYMENT_FAILED',
+        502,
+        'Your balance is still being prepared. Try again in a moment.',
+      );
+    case 'HOSTED_NODE_UNAVAILABLE':
+    case 'CHANNEL_FAILED':
+      return new AppError(
+        'PAYMENT_FAILED',
+        502,
+        'Your balance is briefly unavailable. Try again in a moment.',
+      );
+    case 'DEVICE_IN_USE':
+      return new AppError(
+        'PAYMENT_FAILED',
+        409,
+        'Your account is open in another browser. Close it there, then try again in about two minutes.',
+      );
+    case 'SELF_PAYMENT':
+      return new AppError('PAYMENT_FAILED', 400, 'This is your own piece, so there is nothing to pay.');
     default:
       return new AppError('PAYMENT_FAILED', 502);
   }
@@ -495,6 +522,10 @@ export const fiber = {
     if (rt.estimatePayment) {
       const estimate = await rt.estimatePayment({ invoice: paymentRequest });
       if (!estimate.routable) {
+        console.warn('[pay] no route', {
+          code: estimate.error?.code,
+          message: estimate.error?.message,
+        });
         throw mapKeyWayErrorCode(estimate.error?.code);
       }
     }
@@ -503,6 +534,11 @@ export const fiber = {
       await rt.payInvoice(paymentRequest);
     } catch (err) {
       const errCode = (err as { code?: string } | null)?.code;
+      // Keep the raw failure in the console so a support check can name the cause.
+      console.warn('[pay] payment failed', {
+        code: errCode,
+        message: err instanceof Error ? err.message : String(err),
+      });
       throw mapKeyWayErrorCode(errCode);
     }
 
